@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Findekae Studios — El rastro del zorro (9:16 · 15s)</title>
+<style>
+  @font-face { font-family: "Anton"; src: url("assets/fonts/Anton-latin.woff2") format("woff2"); font-weight: 400; font-display: block; }
+  @font-face { font-family: "Space Grotesk"; src: url("assets/fonts/SpaceGrotesk-latin.woff2") format("woff2"); font-weight: 300 700; font-display: block; }
+
+  :root { --bg:#0A0A0F; --v1:#1E0B47; --v2:#5B2BD9; --lila:#8B5CF6; --or:#FF6B1A; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #050507; color: #e9e6f5; font-family: "Space Grotesk", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; }
+
+  .stage { position: relative; height: calc(100vh - 150px); aspect-ratio: 9 / 16; max-width: calc(100vw - 32px);
+           border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px #1c1830, 0 30px 80px -20px rgba(91,43,217,.35); }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #safe { pointer-events: none; opacity: 0; transition: opacity .2s; }
+  #safe.on { opacity: 1; }
+
+  .bar { width: min(760px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  button { font: 600 12px "Space Grotesk", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #e9e6f5;
+           background: #12101c; border: 1px solid #2a2342; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  button:hover { border-color: var(--lila); }
+  button.on { border-color: var(--or); color: var(--or); }
+  #restart { background: var(--or); border-color: var(--or); color: #0A0A0F; }
+  .time { margin-left: auto; font: 500 12px "Space Grotesk", monospace; font-variant-numeric: tabular-nums; color: #a99fd0; }
+
+  .scrub { position: relative; height: 46px; }
+  .track { position: absolute; left: 0; right: 0; top: 22px; height: 6px; border-radius: 3px; background: #1a1628; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--v2), var(--lila) 70%, var(--or)); }
+  .seg { position: absolute; top: 0; height: 18px; border-left: 1px solid #2f2750; padding-left: 5px; font-size: 10px; letter-spacing: .06em;
+         color: #7d74a3; cursor: pointer; white-space: nowrap; overflow: hidden; text-transform: uppercase; }
+  .seg:hover, .seg.active { color: var(--or); }
+  input[type=range] { position: absolute; left: 0; right: 0; top: 14px; width: 100%; margin: 0; height: 22px; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 22px; background: transparent; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 22px; border-radius: 2px; background: #fff; box-shadow: 0 0 10px var(--or); }
+  input[type=range]::-moz-range-thumb { width: 4px; height: 22px; border: 0; border-radius: 2px; background: #fff; }
+  .hint { font-size: 11px; color: #5e5780; letter-spacing: .04em; }
+
+  body.export { padding: 0; gap: 0; display: block; background: #0A0A0F; }
+  body.export .stage { width: 1080px; height: 1920px; max-width: none; border-radius: 0; box-shadow: none; }
+  body.export .bar, body.export #safe { display: none; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <canvas id="safe" width="1080" height="1920"></canvas>
+  </div>
+
+  <div class="bar">
+    <div class="scrub" id="scrub">
+      <div class="track"><div class="fill" id="fill"></div></div>
+      <input type="range" id="range" min="0" max="449" step="1" value="0">
+    </div>
+    <div class="row">
+      <button id="restart" title="Reiniciar (R)">↺ Reiniciar</button>
+      <button id="play" title="Play / pausa (Espacio)">Pausa</button>
+      <button id="prev" title="Frame anterior (←)">◀ 1f</button>
+      <button id="next" title="Frame siguiente (→)">1f ▶</button>
+      <button id="loop" class="on" title="Loop (L)">Loop</button>
+      <button id="safeBtn" title="Safe zones de Instagram (S)">Safe zones</button>
+      <span class="time" id="time">00:00.00 / 00:15.00 · F000</span>
+    </div>
+    <div class="hint">Espacio: play/pausa · ← →: frame · R: reiniciar · S: safe zones · Clic en una escena para saltar a ella</div>
+  </div>
+
+<script>
+(() => {
+"use strict";
+/* ==================================================================
+   FINDEKAE STUDIOS — "EL RASTRO DEL ZORRO"
+   1080x1920 · 30 fps · 15 s
+   Todo el frame es una función pura de t → render(t). Así el preview
+   y la exportación a MP4 producen exactamente los mismos fotogramas.
+   ================================================================== */
+
+const W = 1080, H = 1920, FPS = 30, DUR = 15, FRAMES = DUR * FPS;
+const CX = W / 2, CY = H / 2;
+const BG = "#0A0A0F", V1 = "#1E0B47", V2 = "#5B2BD9", LILA = "#8B5CF6", OR = "#FF6B1A", WHITE = "#FFFFFF";
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+
+/* ---------- easing ---------- */
+const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const lerp = (a, b, p) => a + (b - a) * p;
+const E = {
+  lin: x => x,
+  expoOut: x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x),
+  expoIn: x => x <= 0 ? 0 : Math.pow(2, 10 * x - 10),
+  expoInOut: x => x <= 0 ? 0 : x >= 1 ? 1 : x < .5 ? Math.pow(2, 20 * x - 10) / 2 : (2 - Math.pow(2, -20 * x + 10)) / 2,
+  quartOut: x => 1 - Math.pow(1 - x, 4),
+  quartIn: x => x * x * x * x,
+  sineInOut: x => -(Math.cos(Math.PI * x) - 1) / 2,
+  back: (s = 1.70158) => x => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2),
+};
+const P = (t, a, b, ease = E.lin) => ease(clamp01((t - a) / (b - a)));
+const win = (t, a, b) => t >= a && t < b;
+
+/* ---------- seeded random (grano determinista) ---------- */
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- polylines ---------- */
+const N = 360;
+function resample(pts, n = N) {
+  const L = [0];
+  for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = L[L.length - 1], out = [];
+  let j = 0;
+  for (let k = 0; k < n; k++) {
+    const d = total * k / (n - 1);
+    while (j < L.length - 2 && L[j + 1] < d) j++;
+    const seg = L[j + 1] - L[j] || 1, f = (d - L[j]) / seg;
+    out.push([lerp(pts[j][0], pts[j + 1][0], f), lerp(pts[j][1], pts[j + 1][1], f)]);
+  }
+  return out;
+}
+const morph = (A, B, p) => A.map((a, i) => [lerp(a[0], B[i][0], p), lerp(a[1], B[i][1], p)]);
+const transformPts = (pts, s, cx = CX, cy = CY) => pts.map(([x, y]) => [cx + (x - cx) * s, cy + (y - cy) * s]);
+
+function rectPts(x0, y0, x1, y1) { return resample([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]); }
+function roundRectPts(x0, y0, x1, y1, r) {
+  const p = [], arc = (cx, cy, a0) => { for (let i = 0; i <= 14; i++) { const a = a0 + (Math.PI / 2) * i / 14; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } };
+  p.push([x0 + r, y0]); p.push([x1 - r, y0]); arc(x1 - r, y0 + r, -Math.PI / 2);
+  p.push([x1, y1 - r]); arc(x1 - r, y1 - r, 0);
+  p.push([x0 + r, y1]); arc(x0 + r, y1 - r, Math.PI / 2);
+  p.push([x0, y0 + r]); arc(x0 + r, y0 + r, Math.PI);
+  return resample(p);
+}
+function bezierPts(segs, per = 120) {
+  const out = [];
+  segs.forEach(([a, b, c, d], si) => {
+    for (let i = si ? 1 : 0; i <= per; i++) {
+      const t = i / per, u = 1 - t;
+      out.push([u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0],
+                u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]]);
+    }
+  });
+  return resample(out);
+}
+
+/* ---------- geometría de la línea por escena ---------- */
+const LINE_Y = 960;
+const SH_H = resample([[-60, LINE_Y], [W + 60, LINE_Y]]);
+const VF = { x0: 150, y0: 650, x1: 930, y1: 1270 };            // visor de cámara
+const SH_RECT = rectPts(VF.x0, VF.y0, VF.x1, VF.y1);
+const TL = { x0: 120, x1: 960, y: 1210 };                        // línea de tiempo
+const SH_TL = resample([[TL.x0, TL.y], [TL.x1, TL.y]]);
+const PH = { x0: 285, y0: 590, x1: 795, y1: 1560, r: 72 };      // teléfono
+const SH_PHONE = roundRectPts(PH.x0, PH.y0, PH.x1, PH.y1, PH.r);
+const SWEEP_TILT = -0.12;                                         // pendiente del barrido
+const sweepY = (x, y0) => y0 + (x - CX) * SWEEP_TILT;
+const SH_SWEEP0 = resample([[-80, sweepY(-80, 1600)], [W + 80, sweepY(W + 80, 1600)]]);
+
+/* curva bezier con manejadores (escena BRANDING) */
+function curveCtrl(t) {
+  const A = [130, 1250], Aout = [330, 1340], B = [540, 1030], C = [950, 800], Cin = [800, 700];
+  const drag = P(t, 5.55, 6.15, E.expoInOut);
+  const ang = lerp(-38, -8, drag) * Math.PI / 180, len = lerp(190, 250, drag);
+  const Bout = [B[0] + Math.cos(ang) * len, B[1] + Math.sin(ang) * len];
+  const Bin = [B[0] - Math.cos(ang) * 190, B[1] - Math.sin(ang) * 190];
+  return { A, Aout, B, Bin, Bout, Cin, C };
+}
+const curvePts = t => { const k = curveCtrl(t); return bezierPts([[k.A, k.Aout, k.Bin, k.B], [k.B, k.Bout, k.Cin, k.C]]); };
+
+/* foco del visor: las esquinas "cazan" el foco */
+function focusScale(t) {
+  let s = 1.2;
+  s = lerp(s, 0.93, P(t, 2.22, 2.42, E.expoOut));
+  s = lerp(s, 1.0, P(t, 2.42, 2.62, E.expoOut));
+  s = lerp(s, 0.965, P(t, 3.3, 3.42, E.expoOut));
+  s = lerp(s, 1.0, P(t, 3.42, 3.6, E.expoOut));
+  return s;
+}
+
+/* ---------- cámara (snap zooms, whip pans) ---------- */
+function cam(t) {
+  let x = 0, y = 0, s = 1, r = 0;
+  // 2.0 snap zoom (punch in → settle)
+  if (t < 1.95) s += 0.28 * P(t, 1.8, 1.95, E.expoIn);
+  else s += 0.28 * (1 - P(t, 1.95, 2.45, E.expoOut));
+  // 4.5 whip de rotación
+  if (t < 4.5) { r += -0.10 * P(t, 4.36, 4.5, E.expoIn); s += 0.12 * P(t, 4.36, 4.5, E.expoIn); }
+  else { r += 0.07 * (1 - P(t, 4.5, 4.9, E.expoOut)); s += 0.12 * (1 - P(t, 4.5, 4.9, E.expoOut)); }
+  // 7.0 whip pan horizontal
+  if (t < 7.0) x -= 560 * P(t, 6.86, 7.0, E.expoIn);
+  else x += 560 * (1 - P(t, 7.0, 7.32, E.expoOut));
+  // 9.5 whip tilt vertical (el teléfono sube)
+  if (t < 9.5) y -= 700 * P(t, 9.36, 9.5, E.expoIn);
+  else y += 700 * (1 - P(t, 9.5, 9.84, E.expoOut));
+  // 12.4 aterrizaje de Iván: micro-shake
+  if (t > 12.62 && t < 12.95) { const k = 1 - P(t, 12.62, 12.95); y += Math.sin(t * 90) * 7 * k; }
+  // 13.5 logo: push-out lento
+  if (t >= 13.5) s += 0.09 * (1 - P(t, 13.5, 14.6, E.expoOut));
+  return { x, y, s, r };
+}
+
+/* ---------- assets ---------- */
+const IMG = {};
+const loadImg = (k, src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => { IMG[k] = i; res(); }; i.onerror = rej; i.src = src; });
+
+/* ---------- canvas ---------- */
+const out = document.getElementById("c"), octx = out.getContext("2d");
+const scn = document.createElement("canvas"); scn.width = W; scn.height = H;
+const ctx = scn.getContext("2d");
+const tmp = document.createElement("canvas"); const tctx = tmp.getContext("2d");
+
+/* grano de película: 6 tiles deterministas a media resolución */
+const GRAIN = [];
+function buildGrain() {
+  const r = rng(1984);
+  for (let g = 0; g < 6; g++) {
+    const cv = document.createElement("canvas"); cv.width = 540; cv.height = 960;
+    const gc = cv.getContext("2d"), id = gc.createImageData(540, 960);
+    for (let i = 0; i < id.data.length; i += 4) { const v = r() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+    gc.putImageData(id, 0, 0); GRAIN.push(cv);
+  }
+}
+
+/* ---------- texto con reveal por máscara ---------- */
+const FA = s => `${s}px Anton`;
+const FG = (s, w = 500) => `${w} ${s}px "Space Grotesk"`;
+const mcache = new Map();
+function metrics(c, font, text, tracking) {
+  const key = font + "|" + text + "|" + tracking;
+  let m = mcache.get(key);
+  if (!m) {
+    c.font = font;
+    const xs = []; for (let i = 0; i < text.length; i++) xs.push(c.measureText(text.slice(0, i)).width + i * tracking);
+    const w = c.measureText(text).width + (text.length - 1) * tracking;
+    const b = c.measureText("ÓÁÉÍÚÑ¿?|@g");
+    m = { xs, w, asc: b.actualBoundingBoxAscent, desc: b.actualBoundingBoxDescent };
+    mcache.set(key, m);
+  }
+  return m;
+}
+/* segs: [[texto, color], ...]  — cada letra sube desde una máscara */
+function text(c, t, segs, x, y, size, o = {}) {
+  const font = o.g ? FG(size, o.w || 500) : FA(size);
+  const full = segs.map(s => s[0]).join(""), cols = [];
+  segs.forEach(([s, col]) => { for (const ch of s) cols.push(col); });
+  const tr = o.tracking || 0, m = metrics(c, font, full, tr);
+  const x0 = o.align === "left" ? x : o.align === "right" ? x - m.w : x - m.w / 2;
+  const top = o.clipTop != null ? o.clipTop : y - m.asc - 6;
+  const bot = o.clipBot != null ? o.clipBot : y + m.desc + 6;
+  const D = (y + m.desc + 6) - (y - m.asc - 6);
+  const st = o.stagger != null ? o.stagger : 0.028, du = o.dur || 0.5;
+  const ost = o.outStagger != null ? o.outStagger : 0.012, odu = o.outDur || 0.26;
+  const dIn = o.dirIn || 1, dOut = o.dirOut || -1, n = full.length;
+  c.save();
+  c.beginPath(); c.rect(-W, top, W * 3, bot - top); c.clip();
+  c.font = font; c.textBaseline = "alphabetic";
+  for (let i = 0; i < n; i++) {
+    const ch = full[i]; if (ch === " ") continue;
+    const ii = o.reverse ? n - 1 - i : i;
+    const pin = o.tIn == null ? 1 : P(t, o.tIn + ii * st, o.tIn + ii * st + du, E.expoOut);
+    if (pin <= 0) continue;
+    const pout = o.tOut == null ? 0 : P(t, o.tOut + ii * ost, o.tOut + ii * ost + odu, E.expoIn);
+    if (pout >= 1) continue;
+    const dy = (1 - pin) * D * dIn + pout * D * dOut;
+    c.globalAlpha = (o.alpha == null ? 1 : o.alpha);
+    c.fillStyle = cols[i];
+    c.fillText(ch, x0 + m.xs[i], y + dy);
+  }
+  c.restore();
+  return m;
+}
+
+/* ---------- la línea de luz ---------- */
+function pathPoly(c, pts, from = 0, to = 1) {
+  const n = pts.length, a = Math.floor(from * (n - 1)), b = Math.ceil(to * (n - 1));
+  c.beginPath(); c.moveTo(pts[a][0], pts[a][1]);
+  for (let i = a + 1; i <= b; i++) c.lineTo(pts[i][0], pts[i][1]);
+}
+/* trazo con resplandor: halo ancho + núcleo naranja + alma blanca */
+function glowStroke(c, buildPath, w = 6, k = 1, dash = null) {
+  c.save();
+  c.lineCap = "round"; c.lineJoin = "round";
+  if (dash) c.setLineDash(dash);
+  c.globalCompositeOperation = "lighter";
+  buildPath(); c.strokeStyle = rgba(OR, 0.10 * k); c.lineWidth = w * 7; c.stroke();
+  buildPath(); c.strokeStyle = rgba(OR, 0.18 * k); c.lineWidth = w * 3.4; c.stroke();
+  c.globalCompositeOperation = "source-over";
+  c.shadowColor = rgba(OR, 0.9 * Math.min(1, k)); c.shadowBlur = 26 * k;
+  buildPath(); c.strokeStyle = OR; c.lineWidth = w; c.stroke();
+  c.shadowBlur = 0;
+  buildPath(); c.strokeStyle = rgba("#FFF4EC", 0.85 * Math.min(1, k)); c.lineWidth = Math.max(1.2, w * 0.32); c.stroke();
+  c.restore();
+}
+
+/* ---------- capas de ambiente ---------- */
+function leaks(c, t) {
+  const bump = [0.33, 2.0, 4.5, 7.0, 9.5, 12.15, 13.5].reduce((a, tk) => a + Math.exp(-Math.pow((t - tk) / 0.3, 2)), 0);
+  const base = t < 0.3 ? 0 : 1;
+  c.save(); c.globalCompositeOperation = "screen";
+  const blobs = [
+    [W * 0.92 + Math.sin(t * 0.5) * 90, H * 0.14 + Math.cos(t * 0.37) * 70, 760, V2, 0.16],
+    [W * 0.05 + Math.cos(t * 0.42) * 80, H * 0.88 + Math.sin(t * 0.33) * 90, 820, V2, 0.13],
+    [W * 0.5, H * 0.5 + Math.sin(t * 0.25) * 120, 1100, V1, 0.35],
+  ];
+  for (const [x, y, r, col, a] of blobs) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    const aa = Math.min(0.6, a * base + a * 0.9 * bump);
+    g.addColorStop(0, rgba(col, aa)); g.addColorStop(1, rgba(col, 0));
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+  c.restore();
+}
+
+/* ---------- HUD: firma y contador de servicio ---------- */
+function hud(c, t) {
+  if (t < 2.2 || t > 12.0) return;
+  const tag = [[2.2, 4.42, "01"], [4.78, 6.88, "02"], [7.3, 9.38, "03"], [9.8, 11.86, "04"]];
+  text(c, t, [["FINDEKAE STUDIOS", rgba(WHITE, 0.55)]], 60, 214, 22, { g: true, w: 600, tracking: 6, align: "left", tIn: 2.3, tOut: 11.8, stagger: 0.012, dur: 0.4 });
+  for (const [a, b, n] of tag)
+    text(c, t, [[n, OR], [" / 04", rgba(WHITE, 0.45)]], W - 60, 214, 22, { g: true, w: 600, tracking: 4, align: "right", tIn: a, tOut: b - 0.1, stagger: 0.02, dur: 0.35 });
+}
+
+/* =================== ESCENAS =================== */
+
+/* 0.0–2.0  La línea corta la pantalla */
+function scene1(c, t) {
+  const head = P(t, 0.16, 0.5, E.expoInOut);          // la cabeza cruza a toda velocidad
+  const hx = lerp(-120, W + 260, head);
+  if (t < 1.85) {
+    const thick = lerp(12, 5, P(t, 0.35, 0.9, E.expoOut));
+    const k = 1 + 1.6 * Math.exp(-Math.pow((t - 0.38) / 0.12, 2));
+    if (t > 0.16) glowStroke(c, () => { c.beginPath(); c.moveTo(-60, LINE_Y); c.lineTo(Math.min(hx, W + 60), LINE_Y); }, thick, k);
+    // estela con motion blur
+    if (head > 0 && head < 1) {
+      const len = 520 * (1 - Math.abs(head - 0.5) * 1.4);
+      const g = c.createLinearGradient(hx - len, 0, hx, 0);
+      g.addColorStop(0, rgba(OR, 0)); g.addColorStop(0.7, rgba(OR, 0.55)); g.addColorStop(1, "#FFF4EC");
+      c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = g;
+      c.beginPath(); c.ellipse(hx - len / 2, LINE_Y, len / 2, 16, 0, 0, Math.PI * 2); c.fill();
+      c.filter = "blur(18px)"; c.beginPath(); c.ellipse(hx - len / 2, LINE_Y, len / 2, 46, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
+  }
+  // "¿TU MARCA" nace de la línea hacia arriba, "SE VE?" hacia abajo
+  text(c, t, [["¿TU MARCA", WHITE]], CX, LINE_Y - 34, 200, { tIn: 0.52, tOut: 1.66, stagger: 0.03, dur: 0.5, clipBot: LINE_Y - 12, dirIn: 1, dirOut: 1, outStagger: 0.01, outDur: 0.24 });
+  text(c, t, [["SE ", LILA], ["VE?", OR]], CX, LINE_Y + 210, 200, { tIn: 0.62, tOut: 1.66, stagger: 0.03, dur: 0.5, clipTop: LINE_Y + 12, dirIn: -1, dirOut: -1, outStagger: 0.01, outDur: 0.24 });
+}
+
+/* 2.0–4.5  Visor de cámara */
+function scene2(c, t) {
+  if (t < 2.2 || t > 4.48) return;
+  const s = focusScale(t);
+  const x0 = CX + (VF.x0 - CX) * s, x1 = CX + (VF.x1 - CX) * s, y0 = CY + (VF.y0 - CY) * s, y1 = CY + (VF.y1 - CY) * s;
+  const ui = P(t, 2.42, 2.6, E.expoOut) * (1 - P(t, 4.22, 4.36, E.expoIn));
+  if (ui > 0) {
+    c.save(); c.globalAlpha = ui;
+    // REC parpadeando
+    const blink = (Math.floor((t - 2.42) / 0.4) % 2 === 0) ? 1 : 0.15;
+    c.fillStyle = rgba(OR, blink); c.shadowColor = OR; c.shadowBlur = 18 * blink;
+    c.beginPath(); c.arc(x0 + 58, y0 + 62, 11, 0, Math.PI * 2); c.fill(); c.shadowBlur = 0;
+    c.fillStyle = WHITE; c.font = FG(26, 700); c.textBaseline = "middle"; c.fillText("REC", x0 + 80, y0 + 63);
+    // timecode real
+    const f = Math.floor(t * FPS), tc = `00:00:${String(Math.floor(f / FPS)).padStart(2, "0")}:${String(f % FPS).padStart(2, "0")}`;
+    c.font = FG(24, 500); c.textAlign = "right"; c.fillStyle = rgba(WHITE, 0.8); c.fillText(tc, x1 - 48, y0 + 63);
+    c.textAlign = "left"; c.fillStyle = rgba(LILA, 0.9); c.font = FG(22, 600); c.fillText("4K · 24 FPS", x0 + 48, y1 - 58);
+    c.textAlign = "right"; c.fillText("ISO 800", x1 - 48, y1 - 58);
+    // cruz de enfoque mínima
+    c.strokeStyle = rgba(WHITE, 0.35); c.lineWidth = 2;
+    c.beginPath(); c.moveTo(CX - 14, y1 - 130); c.lineTo(CX + 14, y1 - 130); c.moveTo(CX, y1 - 144); c.lineTo(CX, y1 - 116); c.stroke();
+    c.restore();
+  }
+  text(c, t, [["PRODUCCIÓN", WHITE]], CX, 935, 132, { tIn: 2.42, tOut: 4.18, stagger: 0.026 });
+  text(c, t, [["AUDIOVISUAL", LILA]], CX, 1075, 132, { tIn: 2.52, tOut: 4.2, stagger: 0.026 });
+  text(c, t, [["COMERCIALES · VIDEO CORPORATIVO · REELS", rgba(WHITE, 0.6)]], CX, 1370, 24, { g: true, w: 500, tracking: 4, tIn: 2.7, tOut: 4.16, stagger: 0.008, dur: 0.4 });
+}
+
+/* 4.5–7.0  Curva bezier con manejadores */
+function scene3(c, t) {
+  if (t < 4.7 || t > 7.0) return;
+  const k = curveCtrl(t);
+  const show = P(t, 4.78, 5.1, E.back(2.2)) * (1 - P(t, 6.72, 6.88, E.expoIn));
+  if (show > 0) {
+    c.save();
+    const handle = (a, b) => {
+      const e = [lerp(a[0], b[0], show), lerp(a[1], b[1], show)];
+      c.strokeStyle = rgba(LILA, 0.85); c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(e[0], e[1]); c.stroke();
+      c.fillStyle = BG; c.beginPath(); c.arc(e[0], e[1], 10 * show, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = LILA; c.lineWidth = 3; c.stroke();
+    };
+    handle(k.A, k.Aout); handle(k.B, k.Bin); handle(k.B, k.Bout); handle(k.C, k.Cin);
+    for (const [p, sel] of [[k.A, 0], [k.B, 1], [k.C, 0]]) {
+      const s = 18 * show;
+      c.fillStyle = sel ? LILA : WHITE; c.strokeStyle = LILA; c.lineWidth = 3;
+      c.fillRect(p[0] - s / 2, p[1] - s / 2, s, s); c.strokeRect(p[0] - s / 2, p[1] - s / 2, s, s);
+    }
+    c.restore();
+  }
+  // cursor que arrastra el manejador
+  const ca = P(t, 5.12, 5.3, E.expoOut) * (1 - P(t, 6.3, 6.5));
+  if (ca > 0) {
+    const mv = P(t, 5.12, 5.5, E.expoOut);
+    let px = lerp(900, k.Bout[0], mv), py = lerp(1500, k.Bout[1], mv);
+    if (t > 6.2) { const aw = P(t, 6.2, 6.5, E.expoIn); px += aw * 120; py += aw * 160; }
+    c.save(); c.translate(px + 4, py + 4); c.globalAlpha = ca;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 38); c.lineTo(10, 29); c.lineTo(17, 45); c.lineTo(24, 42); c.lineTo(17, 27); c.lineTo(30, 27); c.closePath();
+    c.fillStyle = WHITE; c.strokeStyle = BG; c.lineWidth = 3; c.lineJoin = "round"; c.stroke(); c.fill();
+    c.restore();
+  }
+  text(c, t, [["BRANDING", OR]], CX, 690, 230, { tIn: 4.78, tOut: 6.68, stagger: 0.032 });
+  text(c, t, [["IDENTIDAD · LOGOTIPO · SISTEMA VISUAL", rgba(WHITE, 0.6)]], CX, 780, 24, { g: true, w: 500, tracking: 4, tIn: 5.0, tOut: 6.66, stagger: 0.008, dur: 0.4 });
+}
+
+/* 7.0–9.5  Línea de tiempo con keyframes */
+const KF = (() => {
+  const list = [], rows = [[TL.y - 90, LILA, [190, 400, 610, 820]], [TL.y, OR, [150, 300, 450, 600, 750, 900]], [TL.y + 90, V2, [240, 500, 710, 930]]];
+  rows.forEach(([y, col, xs]) => xs.forEach(x => list.push({ x, y, col })));
+  return list;
+})();
+const playX = t => lerp(TL.x0, TL.x1, P(t, 7.42, 9.12, E.lin));
+function scene4(c, t) {
+  if (t < 7.0 || t > 9.55) return;
+  const draw = P(t, 7.12, 7.45, E.expoOut), gone = P(t, 9.22, 9.4, E.expoIn);
+  const a = 1 - gone;
+  c.save(); c.globalAlpha = a;
+  // regla
+  const ry = TL.y - 175;
+  c.strokeStyle = rgba(LILA, 0.4); c.lineWidth = 2;
+  c.beginPath(); c.moveTo(TL.x0, ry); c.lineTo(lerp(TL.x0, TL.x1, draw), ry); c.stroke();
+  c.font = FG(19, 500); c.fillStyle = rgba(WHITE, 0.45); c.textAlign = "center"; c.textBaseline = "alphabetic";
+  for (let i = 0; i <= 40; i++) {
+    const x = lerp(TL.x0, TL.x1, i / 40); if ((x - TL.x0) / (TL.x1 - TL.x0) > draw) break;
+    const major = i % 5 === 0;
+    c.beginPath(); c.moveTo(x, ry); c.lineTo(x, ry + (major ? 18 : 8)); c.stroke();
+    if (major) { const f = i / 5 * 6; c.fillText(`${Math.floor(f / 24)}:${String(f % 24).padStart(2, "0")}`, x, ry - 14); }
+  }
+  // pistas secundarias
+  for (const [y, col] of [[TL.y - 90, LILA], [TL.y + 90, V2]]) {
+    c.strokeStyle = rgba(col, 0.45); c.lineWidth = 3;
+    c.beginPath(); c.moveTo(TL.x0, y); c.lineTo(lerp(TL.x0, TL.x1, draw), y); c.stroke();
+  }
+  // keyframes al ritmo del playhead
+  const px = playX(t);
+  for (const kf of KF) {
+    const tk = lerp(7.42, 9.12, (kf.x - TL.x0) / (TL.x1 - TL.x0));
+    const p = P(t, tk, tk + 0.24, E.back(3));
+    if (p <= 0) continue;
+    const s = 13 * p;
+    c.save(); c.translate(kf.x, kf.y); c.rotate(Math.PI / 4);
+    if (kf.col === OR) { c.shadowColor = OR; c.shadowBlur = 22; }
+    c.fillStyle = kf.col === V2 ? V2 : kf.col; c.fillRect(-s, -s, s * 2, s * 2);
+    c.shadowBlur = 0; c.strokeStyle = kf.col === V2 ? LILA : WHITE; c.lineWidth = 2.5; c.strokeRect(-s, -s, s * 2, s * 2);
+    c.restore();
+    const ring = P(t, tk, tk + 0.4, E.expoOut);
+    if (ring < 1) { c.strokeStyle = rgba(kf.col === V2 ? LILA : kf.col, 0.7 * (1 - ring)); c.lineWidth = 2; c.beginPath(); c.arc(kf.x, kf.y, 14 + ring * 40, 0, Math.PI * 2); c.stroke(); }
+  }
+  // playhead
+  const pa = P(t, 7.3, 7.45);
+  if (pa > 0) {
+    c.globalAlpha = a * pa;
+    c.strokeStyle = WHITE; c.lineWidth = 2.5; c.beginPath(); c.moveTo(px, ry + 4); c.lineTo(px, TL.y + 150); c.stroke();
+    c.fillStyle = OR; c.beginPath(); c.moveTo(px - 14, ry - 4); c.lineTo(px + 14, ry - 4); c.lineTo(px + 14, ry + 12); c.lineTo(px, ry + 26); c.lineTo(px - 14, ry + 12); c.closePath(); c.fill();
+  }
+  c.restore();
+  text(c, t, [["ANIMACIÓN ", WHITE], ["2D", OR]], CX, 760, 168, { tIn: 7.2, tOut: 9.2, stagger: 0.026 });
+  text(c, t, [["EXPLAINERS · MOTION GRAPHICS · PERSONAJES", rgba(WHITE, 0.6)]], CX, 850, 24, { g: true, w: 500, tracking: 4, tIn: 7.4, tOut: 9.18, stagger: 0.008, dur: 0.4 });
+}
+
+/* 9.5–12.0  Teléfono + grid de contenido */
+const TILE_COLS = [V2, OR, LILA, V1, LILA, V2, OR, V1, V2, LILA, OR, V2];
+function scene5(c, t) {
+  if (t < 9.5 || t > 12.6) return;
+  const on = P(t, 9.78, 9.98, E.expoOut);
+  const ix0 = PH.x0 + 22, ix1 = PH.x1 - 22, gw = ix1 - ix0, gap = 8, cw = (gw - gap * 2) / 3;
+  // pantalla
+  c.save();
+  c.beginPath(); c.roundRect(PH.x0, PH.y0, PH.x1 - PH.x0, PH.y1 - PH.y0, PH.r); c.clip();
+  c.fillStyle = rgba("#14111f", on); c.fillRect(PH.x0, PH.y0, PH.x1 - PH.x0, PH.y1 - PH.y0);
+  c.globalAlpha = on;
+  // notch
+  c.fillStyle = BG; c.beginPath(); c.roundRect(CX - 62, PH.y0 + 20, 124, 32, 16); c.fill();
+  // perfil
+  const ay = PH.y0 + 118;
+  c.fillStyle = V2; c.beginPath(); c.arc(ix0 + 50, ay, 42, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = OR; c.lineWidth = 4; c.beginPath(); c.arc(ix0 + 50, ay, 50, 0, Math.PI * 2); c.stroke();
+  for (let i = 0; i < 3; i++) {
+    const bx = ix0 + 130 + i * 112;
+    c.fillStyle = rgba(WHITE, 0.85); c.fillRect(bx, ay - 20, 54, 14);
+    c.fillStyle = rgba(WHITE, 0.3); c.fillRect(bx, ay + 6, 78, 10);
+  }
+  c.fillStyle = rgba(WHITE, 0.3); c.fillRect(ix0, ay + 70, 230, 10); c.fillRect(ix0, ay + 92, 170, 10);
+  // grid 3 columnas, tile por tile
+  const gy0 = PH.y0 + 250;
+  for (let i = 0; i < 12; i++) {
+    const r = Math.floor(i / 3), col = i % 3, tx = ix0 + col * (cw + gap), ty = gy0 + r * (cw + gap);
+    const p = P(t, 9.98 + i * 0.075, 9.98 + i * 0.075 + 0.26, E.back(2.4));
+    if (p <= 0) continue;
+    const s = lerp(0.3, 1, p);
+    c.save(); c.translate(tx + cw / 2, ty + cw / 2); c.scale(s, s);
+    c.fillStyle = TILE_COLS[i]; c.fillRect(-cw / 2, -cw / 2, cw, cw);
+    c.globalAlpha = on * 0.9;
+    if (i % 4 === 1) { c.fillStyle = WHITE; c.beginPath(); c.moveTo(-14, -18); c.lineTo(20, 0); c.lineTo(-14, 18); c.closePath(); c.fill(); }
+    else if (i % 4 === 3) { c.strokeStyle = rgba(WHITE, 0.8); c.lineWidth = 4; c.beginPath(); c.arc(0, 0, 24, 0, Math.PI * 2); c.stroke(); }
+    else if (i % 4 === 2) { c.fillStyle = rgba(WHITE, 0.85); c.fillRect(-34, -5, 68, 10); c.fillRect(-34, 12, 40, 8); }
+    c.restore();
+  }
+  // tab bar
+  c.fillStyle = rgba(WHITE, 0.45);
+  for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(lerp(ix0 + 40, ix1 - 40, i / 4), PH.y1 - 52, i === 2 ? 13 : 9, 0, Math.PI * 2); c.fill(); }
+  c.restore();
+  text(c, t, [["CONTENIDO", WHITE]], CX, 395, 150, { tIn: 9.72, tOut: 11.76, stagger: 0.026 });
+  text(c, t, [["QUE ", LILA], ["VENDE", OR]], CX, 545, 150, { tIn: 9.82, tOut: 11.78, stagger: 0.026 });
+}
+
+/* 12.0–13.5  Iván */
+function ivan(c, t) {
+  if (t < 12.08 || t >= 13.5) return;
+  const pop = P(t, 12.12, 12.58, E.back(2.8));
+  // brillo naranja detrás
+  const flare = 1 + 0.9 * Math.exp(-Math.pow((t - 12.3) / 0.14, 2)) + 0.8 * P(t, 13.2, 13.5, E.expoIn);
+  const gr = 560 * lerp(0.4, 1, pop) * (1 + 0.03 * Math.sin(t * 9));
+  c.save(); c.globalCompositeOperation = "screen";
+  let g = c.createRadialGradient(CX, 930, 0, CX, 930, gr * 1.7);
+  g.addColorStop(0, rgba(V2, 0.45 * pop)); g.addColorStop(1, rgba(V2, 0)); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  g = c.createRadialGradient(CX, 930, 0, CX, 930, gr);
+  g.addColorStop(0, rgba(OR, Math.min(0.85, 0.55 * pop * flare))); g.addColorStop(0.55, rgba(OR, 0.14 * pop * flare)); g.addColorStop(1, rgba(OR, 0));
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.restore();
+  // Iván: escala con overshoot desde los pies, salto y aterrizaje
+  const D = 1150, footX = 456 / 1000, footY = 903 / 1000;
+  const fx = CX, fy = 1430;
+  const hop = t < 12.58 ? 0 : -Math.sin(Math.PI * P(t, 12.58, 12.82)) * 46;
+  const land = Math.exp(-Math.pow((t - 12.84) / 0.06, 2));
+  const sx = pop * (1 + 0.05 * land), sy = pop * (1 - 0.06 * land + 0.04 * Math.sin(Math.PI * P(t, 12.58, 12.82)));
+  const rot = (-7 * (1 - P(t, 12.12, 12.6, E.expoOut)) + 2.5 * Math.sin(Math.PI * P(t, 12.58, 12.82))) * Math.PI / 180;
+  const zoom = 1 + 1.6 * P(t, 13.22, 13.5, E.expoIn);
+  const img = (t > 12.98 && t < 13.2) ? IMG.ivanHappy : IMG.ivan;
+  c.save();
+  c.translate(fx, fy + hop); c.rotate(rot); c.scale(sx * zoom, sy * zoom);
+  c.translate(-footX * D, -footY * D);
+  c.shadowColor = rgba(OR, 0.85); c.shadowBlur = 70;
+  c.drawImage(img, 0, 0, D, D);
+  c.shadowBlur = 0; c.drawImage(img, 0, 0, D, D);
+  c.restore();
+}
+
+/* barrido: la línea sale del teléfono y limpia el cuadro hacia arriba */
+const SWEEP = [12.1, 12.5];
+const sweepPos = t => lerp(1600, -320, P(t, SWEEP[0], SWEEP[1], E.expoIn));
+
+/* 13.5–15.0  Logo */
+function endcard(c, t) {
+  if (t < 13.5) return;
+  const p = P(t, 13.5, 14.1, E.expoOut);
+  // glow violeta suave
+  c.save(); c.globalCompositeOperation = "screen";
+  const g = c.createRadialGradient(CX, 880, 0, CX, 880, 700);
+  g.addColorStop(0, rgba(V2, 0.42 * p)); g.addColorStop(0.5, rgba(V1, 0.35 * p)); g.addColorStop(1, rgba(V1, 0));
+  c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
+  // logo
+  const lw = 880, lh = lw * IMG.logo.height / IMG.logo.width, s = lerp(1.14, 1, p);
+  tmp.width = Math.ceil(lw) + 4; tmp.height = Math.ceil(lh) + 4;
+  tctx.clearRect(0, 0, tmp.width, tmp.height);
+  tctx.drawImage(IMG.logo, 2, 2, lw, lh);
+  // brillo que recorre el logo
+  const sh = P(t, 14.15, 14.75, E.sineInOut);
+  if (sh > 0 && sh < 1) {
+    tctx.globalCompositeOperation = "source-atop";
+    const bx = lerp(-300, lw + 300, sh), lg = tctx.createLinearGradient(bx - 160, 0, bx + 160, lh * 0.4);
+    lg.addColorStop(0, "rgba(255,255,255,0)"); lg.addColorStop(0.5, rgba(OR, 0.95)); lg.addColorStop(1, "rgba(255,255,255,0)");
+    tctx.fillStyle = lg; tctx.fillRect(0, 0, tmp.width, tmp.height);
+    tctx.globalCompositeOperation = "source-over";
+  }
+  c.save(); c.translate(CX, 880); c.scale(s, s); c.globalAlpha = p;
+  c.shadowColor = rgba(LILA, 0.75); c.shadowBlur = 60;
+  c.drawImage(tmp, -tmp.width / 2, -tmp.height / 2);
+  c.shadowBlur = 0; c.drawImage(tmp, -tmp.width / 2, -tmp.height / 2);
+  c.restore();
+  // claim
+  text(c, t, [["AUDAZMENTE ", WHITE], ["CREATIVOS", OR]], CX, 1225, 96, { tIn: 13.72, stagger: 0.022, dur: 0.45 });
+  // el rastro termina como subrayado
+  const u = P(t, 13.98, 14.4, E.expoOut);
+  if (u > 0) glowStroke(c, () => { c.beginPath(); c.moveTo(CX - 150 * u, 1292); c.lineTo(CX + 150 * u, 1292); }, 4, 0.9);
+  text(c, t, [["@findekaestudios", rgba(WHITE, 0.85)]], CX, 1430, 40, { g: true, w: 500, tracking: 3, tIn: 14.1, stagger: 0.016, dur: 0.4 });
+}
+
+/* ---------- forma actual de la línea ---------- */
+function drawLine(c, t) {
+  if (t < 1.85) return;                                  // escena 1 la dibuja ella misma
+  const w = 5;
+  if (t < 2.22) {
+    const p = P(t, 1.85, 2.22, E.expoInOut);
+    glowStroke(c, () => pathPoly(c, morph(SH_H, transformPts(SH_RECT, focusScale(t)), p)), w, 1 + 0.6 * Math.sin(Math.PI * p));
+  } else if (t < 4.45) {
+    const s = focusScale(t);
+    const x0 = CX + (VF.x0 - CX) * s, x1 = CX + (VF.x1 - CX) * s, y0 = CY + (VF.y0 - CY) * s, y1 = CY + (VF.y1 - CY) * s;
+    const rw = x1 - x0, rh = y1 - y0;
+    // el rectángulo se rompe en 4 esquinas de enfoque (y se cierra al salir)
+    const brk = P(t, 2.24, 2.42, E.expoOut) * (1 - P(t, 4.28, 4.42, E.expoIn));
+    const cL = lerp(Math.max(rw, rh), 74, brk);
+    const cw = Math.min(cL, rw / 2), ch = Math.min(cL, rh / 2);
+    const dash = [cw, rw - 2 * cw, cw + ch, rh - 2 * ch, ch + cw, rw - 2 * cw, cw + ch, rh - 2 * ch, ch, 0];
+    glowStroke(c, () => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0); c.lineTo(x1, y1); c.lineTo(x0, y1); c.closePath(); }, w + 1, 1, dash);
+  } else if (t < 4.85) {
+    const p = P(t, 4.45, 4.85, E.expoInOut);
+    glowStroke(c, () => pathPoly(c, morph(SH_RECT, curvePts(t), p)), w, 1 + 0.5 * Math.sin(Math.PI * p));
+  } else if (t < 6.86) {
+    glowStroke(c, () => pathPoly(c, curvePts(t)), w);
+  } else if (t < 7.26) {
+    const p = P(t, 6.86, 7.26, E.expoInOut);
+    glowStroke(c, () => pathPoly(c, morph(curvePts(t), SH_TL, p)), w, 1 + 0.5 * Math.sin(Math.PI * p));
+  } else if (t < 9.4) {
+    glowStroke(c, () => pathPoly(c, SH_TL), w);
+  } else if (t < 9.8) {
+    const p = P(t, 9.4, 9.8, E.expoInOut);
+    glowStroke(c, () => pathPoly(c, morph(SH_TL, SH_PHONE, p)), w, 1 + 0.5 * Math.sin(Math.PI * p));
+  } else if (t < 11.86) {
+    glowStroke(c, () => { c.beginPath(); c.roundRect(PH.x0, PH.y0, PH.x1 - PH.x0, PH.y1 - PH.y0, PH.r); }, w);
+  } else if (t < SWEEP[0]) {
+    const p = P(t, 11.86, SWEEP[0], E.expoInOut);
+    glowStroke(c, () => pathPoly(c, morph(SH_PHONE, SH_SWEEP0, p)), w, 1 + 0.6 * p);
+  }
+}
+
+/* ---------- barrido con motion blur ---------- */
+function drawSweepLine(c, t) {
+  if (t < SWEEP[0] || t > SWEEP[1] + 0.02) return;
+  const y = sweepPos(t), vy = (sweepPos(t - 1 / FPS) - y);
+  // estela (motion blur vertical)
+  c.save(); c.globalCompositeOperation = "lighter";
+  const trail = Math.min(380, Math.abs(vy) * 2.2);
+  const g = c.createLinearGradient(0, y, 0, y + trail);
+  g.addColorStop(0, rgba(OR, 0.55)); g.addColorStop(1, rgba(OR, 0));
+  c.fillStyle = g; c.beginPath();
+  c.moveTo(-100, sweepY(-100, y)); c.lineTo(W + 100, sweepY(W + 100, y)); c.lineTo(W + 100, sweepY(W + 100, y) + trail); c.lineTo(-100, sweepY(-100, y) + trail); c.closePath(); c.fill();
+  c.restore();
+  glowStroke(c, () => { c.beginPath(); c.moveTo(-100, sweepY(-100, y)); c.lineTo(W + 100, sweepY(W + 100, y)); }, 7, 1.6);
+}
+
+/* ---------- capas finales ---------- */
+function flashes(c, t) {
+  const list = [[0.36, 0.42, 0.32, OR], [12.14, 0.22, 0.25, OR], [13.5, 1.0, 0.42, "#FFFFFF"]];
+  for (const [tk, a, d, col] of list) {
+    let k = 0;
+    if (t >= tk) k = a * (1 - P(t, tk, tk + d, E.expoOut));
+    else if (tk === 13.5) k = a * P(t, 13.38, 13.5, E.expoIn);
+    if (k > 0.001) { c.fillStyle = rgba(col, k); c.fillRect(0, 0, W, H); }
+  }
+}
+function vignette(c) {
+  const g = c.createRadialGradient(CX, CY, H * 0.28, CX, CY, H * 0.72);
+  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.55)");
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+}
+function grain(c, t) {
+  const f = Math.floor(t * FPS);
+  c.save(); c.globalAlpha = 0.055; c.globalCompositeOperation = "screen";
+  c.drawImage(GRAIN[f % GRAIN.length], 0, 0, W, H);
+  c.globalCompositeOperation = "multiply"; c.globalAlpha = 0.08;
+  c.drawImage(GRAIN[(f + 3) % GRAIN.length], 0, 0, W, H);
+  c.restore();
+}
+
+/* ---------- escena completa (sin post) ---------- */
+function world(c, t) {
+  c.fillStyle = BG; c.fillRect(0, 0, W, H);
+  leaks(c, t);
+  const k = cam(t);
+  c.save();
+  c.translate(CX + k.x, CY + k.y); c.rotate(k.r); c.scale(k.s, k.s); c.translate(-CX, -CY);
+
+  const inSweep = t >= SWEEP[0] && t <= SWEEP[1] + 0.02;
+  if (t < SWEEP[0] || inSweep) {
+    if (inSweep) { // lo viejo queda arriba de la línea
+      const y = sweepPos(t);
+      c.save(); c.beginPath(); c.moveTo(-200, -400); c.lineTo(W + 200, -400); c.lineTo(W + 200, sweepY(W + 200, y)); c.lineTo(-200, sweepY(-200, y)); c.closePath(); c.clip();
+    }
+    scene1(c, t); scene2(c, t); scene3(c, t); scene4(c, t); scene5(c, t);
+    drawLine(c, t);
+    if (inSweep) c.restore();
+  }
+  if (t >= SWEEP[0]) { // Iván aparece debajo de la línea
+    const y = sweepPos(t);
+    c.save();
+    if (inSweep) { c.beginPath(); c.moveTo(-200, H + 400); c.lineTo(W + 200, H + 400); c.lineTo(W + 200, sweepY(W + 200, y)); c.lineTo(-200, sweepY(-200, y)); c.closePath(); c.clip(); }
+    ivan(c, t);
+    c.restore();
+  }
+  drawSweepLine(c, t);
+  endcard(c, t);
+  c.restore();
+  hud(c, t);
+}
+
+/* ---------- render: escena + motion blur de cámara + post ---------- */
+function render(t) {
+  t = Math.max(0, Math.min(DUR - 1e-6, t));
+  world(ctx, t);
+  // motion blur de cámara: muestras del obturador (180°) aplicadas sobre la imagen
+  const k0 = cam(t), shutter = 0.5 / FPS, S = 12;
+  const k1 = cam(Math.max(0, t - shutter));
+  const mag = Math.hypot(k1.x - k0.x, k1.y - k0.y) + Math.abs(k1.s - k0.s) * 900 + Math.abs(k1.r - k0.r) * 900;
+  octx.setTransform(1, 0, 0, 1, 0, 0);
+  if (mag < 3) octx.drawImage(scn, 0, 0);
+  else {
+    octx.fillStyle = BG; octx.fillRect(0, 0, W, H);
+    for (let i = 0; i < S; i++) {
+      const ki = cam(Math.max(0, t - shutter * i / (S - 1)));
+      octx.save(); octx.globalAlpha = 1 / (i + 1);
+      octx.translate(CX + (ki.x - k0.x), CY + (ki.y - k0.y)); octx.rotate(ki.r - k0.r); octx.scale(ki.s / k0.s, ki.s / k0.s); octx.translate(-CX, -CY);
+      octx.drawImage(scn, 0, 0); octx.restore();
+    }
+  }
+  flashes(octx, t);
+  vignette(octx);
+  grain(octx, t);
+}
+
+/* ---------- safe zones (solo preview) ---------- */
+function drawSafe() {
+  const s = document.getElementById("safe").getContext("2d");
+  s.clearRect(0, 0, W, H);
+  s.fillStyle = "rgba(255,40,80,0.16)"; s.fillRect(0, 0, W, 150); s.fillRect(0, H - 250, W, 250); s.fillRect(0, 150, 60, H - 400); s.fillRect(W - 60, 150, 60, H - 400);
+  s.setLineDash([12, 10]); s.strokeStyle = "rgba(255,80,110,0.9)"; s.lineWidth = 3; s.strokeRect(60, 150, W - 120, H - 400);
+  s.setLineDash([]); s.fillStyle = "rgba(255,255,255,.85)"; s.font = FG(24, 600);
+  s.fillText("SAFE ZONE · 150 px", 76, 132); s.fillText("SAFE ZONE · 250 px", 76, H - 210);
+}
+
+/* ---------- player ---------- */
+const SCENES = [[0, "Hook"], [2, "Audiovisual"], [4.5, "Branding"], [7, "Animación 2D"], [9.5, "Contenido"], [12, "Iván"], [13.5, "Logo"]];
+const isExport = new URLSearchParams(location.search).has("export");
+if (isExport) document.body.classList.add("export");
+
+const ready = (async () => {
+  await Promise.all([
+    loadImg("ivan", "assets/ivan.png"), loadImg("ivanHappy", "assets/ivan-happy.png"), loadImg("logo", "assets/logo-white.png"),
+    document.fonts.load("100px Anton", "¿TUMARCASEVE?ÓÍ"), document.fonts.load('500 40px "Space Grotesk"', "@findekae ·"),
+    document.fonts.load('700 40px "Space Grotesk"', "REC"),
+  ]);
+  await document.fonts.ready;
+  buildGrain();
+  render(0);
+})();
+
+window.FDK = { render, ready, W, H, FPS, DUR, FRAMES,
+  frame: async (i, type = "image/png", q) => { render(i / FPS); return out.toDataURL(type, q); } };
+
+if (!isExport) {
+  const range = document.getElementById("range"), fill = document.getElementById("fill"), time = document.getElementById("time");
+  const playBtn = document.getElementById("play"), loopBtn = document.getElementById("loop"), safeBtn = document.getElementById("safeBtn");
+  const scrub = document.getElementById("scrub");
+  SCENES.forEach(([t0, name], i) => {
+    const t1 = i < SCENES.length - 1 ? SCENES[i + 1][0] : DUR;
+    const el = document.createElement("div"); el.className = "seg"; el.textContent = name;
+    el.style.left = (t0 / DUR * 100) + "%"; el.style.width = ((t1 - t0) / DUR * 100) + "%";
+    el.onclick = () => seek(t0 + 0.6); el.dataset.t0 = t0; el.dataset.t1 = t1;
+    scrub.appendChild(el);
+  });
+  const segs = [...scrub.querySelectorAll(".seg")];
+  let t = 0, playing = true, loop = true, last = null;
+  const fmt = x => `${String(Math.floor(x / 60)).padStart(2, "0")}:${(x % 60).toFixed(2).padStart(5, "0")}`;
+  function ui() {
+    const f = Math.min(FRAMES - 1, Math.floor(t * FPS + 1e-6));
+    range.value = f; fill.style.width = (t / DUR * 100) + "%";
+    time.textContent = `${fmt(t)} / ${fmt(DUR)} · F${String(f).padStart(3, "0")}`;
+    playBtn.textContent = playing ? "Pausa" : "Play";
+    segs.forEach(s => s.classList.toggle("active", t >= +s.dataset.t0 && t < +s.dataset.t1));
+  }
+  function seek(x) { t = Math.max(0, Math.min(DUR - 1 / FPS, x)); render(t); ui(); }
+  function tick(now) {
+    if (playing) {
+      if (last != null) t += (now - last) / 1000;
+      if (t >= DUR) { if (loop) t %= DUR; else { t = DUR - 1 / FPS; playing = false; } }
+      render(t); ui();
+    }
+    last = now; requestAnimationFrame(tick);
+  }
+  ready.then(() => { drawSafe(); requestAnimationFrame(tick); });
+  range.oninput = () => { playing = false; seek(range.value / FPS); };
+  document.getElementById("restart").onclick = () => { playing = true; last = null; seek(0); };
+  playBtn.onclick = () => { playing = !playing; last = null; if (playing && t >= DUR - 1 / FPS) t = 0; ui(); };
+  document.getElementById("prev").onclick = () => { playing = false; seek(Math.round(t * FPS - 1) / FPS); };
+  document.getElementById("next").onclick = () => { playing = false; seek(Math.round(t * FPS + 1) / FPS); };
+  loopBtn.onclick = () => { loop = !loop; loopBtn.classList.toggle("on", loop); };
+  safeBtn.onclick = () => { const on = document.getElementById("safe").classList.toggle("on"); safeBtn.classList.toggle("on", on); };
+  addEventListener("keydown", e => {
+    if (e.code === "Space") { e.preventDefault(); playBtn.click(); }
+    else if (e.code === "ArrowLeft") document.getElementById("prev").click();
+    else if (e.code === "ArrowRight") document.getElementById("next").click();
+    else if (e.key === "r" || e.key === "R") document.getElementById("restart").click();
+    else if (e.key === "s" || e.key === "S") safeBtn.click();
+    else if (e.key === "l" || e.key === "L") loopBtn.click();
+  });
+}
+})();
+</script>
+</body>
+</html>
