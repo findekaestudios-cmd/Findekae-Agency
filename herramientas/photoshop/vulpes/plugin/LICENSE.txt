@@ -1,0 +1,34 @@
+VULPES — Contrato de licencia de usuario final (EULA)
+Creado por Findekae Studios.
+© 2026 Findekae Studios. Todos los derechos reservados.
+
+1. TITULARIDAD. VULPES (código, interfaz, nombre, logotipo e identidad visual) es
+   propiedad exclusiva de Findekae Studios y está protegido por las leyes de
+   derechos de autor y propiedad intelectual. Esta licencia no transfiere ninguna
+   titularidad.
+
+2. LICENCIA. Al adquirir VULPES se concede una licencia personal, no exclusiva e
+   intransferible para instalarlo y usarlo en los equipos del titular de la
+   licencia, para trabajos propios o de sus clientes.
+
+3. RESTRICCIONES. Queda prohibido, sin autorización escrita de Findekae Studios:
+   a) copiar, revender, sublicenciar, alquilar o redistribuir VULPES, total o
+      parcialmente, gratis o con fines comerciales;
+   b) modificar, descompilar o crear obras derivadas a partir de su código;
+   c) retirar o alterar los avisos de autoría y derechos de autor;
+   d) usar el nombre VULPES o la marca Findekae Studios para otros productos.
+
+4. ALCANCE DE LAS FUNCIONES. VULPES elimina metadatos de los archivos que exporta
+   y detecta las firmas de IA descritas en su documentación. No elimina ni
+   garantiza detectar marcas de agua incrustadas en los píxeles por terceros
+   (p. ej. Google SynthID o Adobe TrustMark). El usuario es responsable de cumplir
+   las normas de transparencia y etiquetado de cada plataforma y de cada cliente.
+
+5. GARANTÍA. VULPES se entrega "tal cual", sin garantías de ningún tipo. Findekae
+   Studios no responde por pérdidas de datos, archivos o lucro cesante derivados
+   de su uso. Se recomienda conservar siempre los archivos originales.
+
+6. TERMINACIÓN. El incumplimiento de esta licencia la extingue de forma automática
+   y obliga a desinstalar y destruir todas las copias.
+
+Contacto de licencias: Findekae Studios.

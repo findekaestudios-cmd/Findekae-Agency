@@ -1,0 +1,28 @@
+{
+  "id": "com.findekae.vulpes",
+  "name": "VULPES",
+  "version": "1.0.0",
+  "main": "index.html",
+  "manifestVersion": 5,
+  "host": { "app": "PS", "minVersion": "24.4.0" },
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "vulpes",
+      "label": { "default": "VULPES" },
+      "minimumSize": { "width": 260, "height": 420 },
+      "maximumSize": { "width": 640, "height": 2400 },
+      "preferredDockedSize": { "width": 300, "height": 720 },
+      "preferredFloatingSize": { "width": 320, "height": 760 },
+      "icons": [
+        { "width": 23, "height": 23, "path": "icons/panel.png", "scale": [1, 2], "theme": ["all"], "species": ["chrome"] }
+      ]
+    }
+  ],
+  "icons": [
+    { "width": 48, "height": 48, "path": "icons/plugin.png", "scale": [1, 2], "theme": ["all"], "species": ["pluginList"] }
+  ],
+  "requiredPermissions": {
+    "localFileSystem": "fullAccess"
+  }
+}

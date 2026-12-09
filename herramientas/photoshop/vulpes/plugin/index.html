@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<!-- VULPES · Creado por Findekae Studios · © 2026 Findekae Studios. Todos los derechos reservados. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img class="mark" src="icons/panel@2x.png" alt="">
+      <div>
+        <div class="word">VULPES</div>
+        <div class="by">Creado por Findekae Studios</div>
+      </div>
+    </div>
+    <div class="icon-btn" id="refresh" title="Actualizar">↻</div>
+  </header>
+
+  <div class="doc" id="docName">Sin documento abierto</div>
+
+  <section class="stage" id="stage">
+    <div class="canvas" id="canvas">
+      <img id="thumb" alt="">
+      <div id="overlay"></div>
+    </div>
+  </section>
+
+  <div class="seg" id="modeSeg">
+    <div class="seg-item" data-mode="slices">Sectores <span id="sliceCount" class="pill">0</span></div>
+    <div class="seg-item" data-mode="grid">Cuadrícula</div>
+    <div class="seg-item" data-mode="full">Completa</div>
+  </div>
+
+  <section class="card" id="gridCard">
+    <div class="row">
+      <div class="stepper">
+        <div class="lbl">Filas</div>
+        <div class="ctl"><div class="step" data-k="rows" data-d="-1">−</div><input id="rows" type="text" value="1"><div class="step" data-k="rows" data-d="1">+</div></div>
+      </div>
+      <div class="swap icon-btn" id="swap" title="Intercambiar filas y columnas">⇄</div>
+      <div class="stepper">
+        <div class="lbl">Columnas</div>
+        <div class="ctl"><div class="step" data-k="cols" data-d="-1">−</div><input id="cols" type="text" value="5"><div class="step" data-k="cols" data-d="1">+</div></div>
+      </div>
+    </div>
+    <div class="chips" id="presets">
+      <div class="chip" data-r="1" data-c="3">1×3</div>
+      <div class="chip" data-r="1" data-c="5">1×5</div>
+      <div class="chip" data-r="1" data-c="10">1×10</div>
+      <div class="chip" data-r="3" data-c="3">3×3</div>
+      <div class="chip" data-r="10" data-c="10">10×10</div>
+    </div>
+    <div class="link" id="markGuides">Marcar guías en el documento</div>
+  </section>
+
+  <div class="summary" id="summary">—</div>
+
+  <section class="card">
+    <div class="row between">
+      <div class="seg small" id="fmtSeg">
+        <div class="seg-item" data-fmt="jpg">JPG</div>
+        <div class="seg-item" data-fmt="png">PNG</div>
+      </div>
+      <div class="seg small" id="qSeg">
+        <div class="seg-item" data-q="12">Máx</div>
+        <div class="seg-item" data-q="10">Alta</div>
+        <div class="seg-item" data-q="8">Web</div>
+      </div>
+    </div>
+    <div class="toggle" id="tClean"><div class="sw"><div class="knob"></div></div><div><b>Limpieza total</b><span>Borra C2PA, XMP, EXIF, IPTC y prompts</span></div></div>
+    <div class="toggle" id="tSrgb"><div class="sw"><div class="knob"></div></div><div><b>sRGB para redes</b><span>Color fiel en Instagram y TikTok</span></div></div>
+    <input id="baseName" type="text" placeholder="Nombre de archivo">
+    <div class="folder" id="folder"><span class="f-ico">▣</span><span id="folderPath">Elegir carpeta de destino…</span></div>
+  </section>
+
+  <div class="cta" id="exportBtn">EXPORTAR</div>
+  <div class="bar"><div id="barFill"></div></div>
+  <div class="status" id="status"></div>
+
+  <section class="tools">
+    <div class="tool" id="detectBtn"><b>Detectar IA</b><span>Analiza el documento</span></div>
+    <div class="tool" id="cleanFilesBtn"><b>Limpiar archivos</b><span>JPG/PNG sueltos</span></div>
+  </section>
+
+  <section class="report" id="report"></section>
+
+  <footer class="legal">
+    <div><b>VULPES</b> v1.0 · Creado por <b>Findekae Studios</b></div>
+    <div>© 2026 Findekae Studios. Todos los derechos reservados.</div>
+    <div>Licencia de uso personal e intransferible. Prohibida su copia o redistribución.</div>
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>
