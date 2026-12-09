@@ -97,7 +97,9 @@ async function loadThumb(doc) {
   try {
     let src = "";
     await core.executeAsModal(async () => {
-      const res = await imaging.getPixels({ documentID: doc.id, targetSize: { height: 340 }, componentSize: 8, applyAlpha: true, colorSpace: "RGB" });
+      const k = Math.min(1, 560 / doc.width, 300 / doc.height);
+      const res = await imaging.getPixels({ documentID: doc.id, targetSize: { width: Math.max(1, Math.round(doc.width * k)), height: Math.max(1, Math.round(doc.height * k)) },
+        componentSize: 8, applyAlpha: true, colorSpace: "RGB" });
       const b64 = await imaging.encodeImageData({ imageData: res.imageData, base64: true });
       res.imageData.dispose();
       src = "data:image/jpeg;base64," + b64;
@@ -282,6 +284,8 @@ async function exportAll() {
   const results = [];
   let cancelled = false;
   const t0 = Date.now();
+  let tPrep = t0;
+  const saved = [];
   state.busy = true;
   setProgress(0);
   setStatus("Preparando…");
@@ -295,7 +299,12 @@ async function exportAll() {
         if (state.format === "jpg") await base.flatten();
         try { if (base.mode !== constants.DocumentMode.RGB) await base.changeMode(constants.ChangeMode.RGB); } catch (e) { }
         try { if (base.bitsPerChannel !== constants.BitsPerChannelType.EIGHT) base.bitsPerChannel = constants.BitsPerChannelType.EIGHT; } catch (e) { }
-        if (state.srgb) { try { await base.convertProfile("sRGB IEC61966-2.1", constants.Intent.RELATIVECOLORIMETRIC, true, false); } catch (e) { } }
+        if (state.srgb) {
+          let isSrgb = false;
+          try { isSrgb = /sRGB/i.test(base.colorProfileName || ""); } catch (e) { }
+          if (!isSrgb) { try { await base.convertProfile("sRGB IEC61966-2.1", constants.Intent.RELATIVECOLORIMETRIC, true, false); } catch (e) { } }
+        }
+        tPrep = Date.now();
 
         // Un solo documento de trabajo: recortar → guardar → volver al estado inicial.
         // Sin duplicar ni cambiar de documento por cada pieza (mucho más rápido).
@@ -309,8 +318,7 @@ async function exportAll() {
           else await base.saveAs.jpg(file, { quality: state.quality, embedColorProfile: true }, true);
           if (rect) base.activeHistoryState = snapshot;
 
-          const res = state.clean ? await cleanEntry(file) : { ok: true, traces: [] };
-          results.push({ name: names[i], ...res });
+          saved.push({ name: names[i], file });
           const p = (i + 1) / list.length;
           setProgress(p);
           setStatus(`${i + 1} / ${list.length}  ·  ${names[i]}`);
@@ -322,10 +330,19 @@ async function exportAll() {
       }
     }, { commandName: "VULPES · Exportar" });
 
+    const tSave = Date.now();
+    if (state.clean) setStatus(`Limpiando y verificando ${saved.length} archivo(s)…`);
+    const cleaned = await Promise.all(saved.map(async (x) => {
+      try { return { name: x.name, ...(state.clean ? await cleanEntry(x.file) : { ok: true, traces: [] }) }; }
+      catch (e) { return { name: x.name, ok: false, traces: [] }; }
+    }));
+    results.push(...cleaned);
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    console.log(`VULPES · preparar ${(tPrep - t0) / 1000}s · guardar ${(tSave - tPrep) / 1000}s · limpiar ${(Date.now() - tSave) / 1000}s`);
     const dirty = results.filter((r) => !r.ok || r.traces.length);
     if (cancelled) { setStatus(`Cancelado · ${results.length} de ${list.length} exportados`, "warn"); return; }
-    if (state.clean && !dirty.length) setStatus(`✓ ${results.length} archivo(s) en ${secs} s · verificados sin metadatos de IA`, "ok");
+    const detail = `preparar ${((tPrep - t0) / 1000).toFixed(1)} s · guardar ${((tSave - tPrep) / 1000).toFixed(1)} s`;
+    if (state.clean && !dirty.length) setStatus(`✓ ${results.length} archivo(s) en ${secs} s (${detail}) · verificados sin metadatos de IA`, "ok");
     else if (state.clean) setStatus(`⚠ ${dirty.length} archivo(s) con rastros: ${dirty.map((d) => d.name).join(", ")}`, "warn");
     else setStatus(`✓ ${results.length} archivo(s) exportados (sin limpieza)`, "ok");
   } catch (e) {

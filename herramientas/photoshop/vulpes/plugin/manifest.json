@@ -1,7 +1,7 @@
 {
   "id": "com.findekae.vulpes",
   "name": "VULPES",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "main": "index.html",
   "manifestVersion": 5,
   "host": {
@@ -41,22 +41,13 @@
             2
           ],
           "theme": [
-            "darkest",
-            "dark",
-            "medium"
-          ]
-        },
-        {
-          "width": 23,
-          "height": 23,
-          "path": "icons/panel.png",
-          "scale": [
-            1,
-            2
-          ],
-          "theme": [
             "lightest",
-            "light"
+            "light",
+            "dark",
+            "darkest"
+          ],
+          "species": [
+            "generic"
           ]
         }
       ]
@@ -64,19 +55,18 @@
   ],
   "icons": [
     {
-      "width": 48,
-      "height": 48,
+      "width": 24,
+      "height": 24,
       "path": "icons/plugin.png",
       "scale": [
         1,
         2
       ],
       "theme": [
-        "darkest",
-        "dark",
-        "medium",
         "lightest",
-        "light"
+        "light",
+        "dark",
+        "darkest"
       ],
       "species": [
         "pluginList"
