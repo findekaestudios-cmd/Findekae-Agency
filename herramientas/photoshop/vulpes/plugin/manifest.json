@@ -1,7 +1,7 @@
 {
   "id": "com.findekae.vulpes",
   "name": "VULPES",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "main": "index.html",
   "manifestVersion": 5,
   "host": {

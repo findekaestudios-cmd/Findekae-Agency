@@ -14,14 +14,32 @@ body{width:300px;font-family:"Segoe UI",system-ui,sans-serif} input{background:#
     photoshop:{ app:{activeDocument:doc}, constants:{LayerKind:{SMARTOBJECT:"smartObject"},Direction:{},DocumentMode:{},ChangeMode:{},BitsPerChannelType:{},Intent:{}},
       core:{executeAsModal:async(f)=>f({reportProgress(){}})},
       action:{batchPlay:async(d)=>d[0]._target[0]._property==="slices"?[{slices:{slices}}]:[{XMPMetadataAsUTF8:"<x:xmpmeta> c2pa ChatGPT Imagen </x:xmpmeta>"}], addNotificationListener(){}},
-      imaging:{getPixels:async()=>({imageData:{dispose(){},width:1080,height:135,components:3,getData:async()=>new Uint8Array(1080*135*3)}}),encodeImageData:async()=>SAMPLE} },
-    uxp:{storage:{localFileSystem:{getEntryForPersistentToken:async()=>({nativePath:"H:\\Gelatomania\\Diciembre\\images"})},formats:{}}}
+      imaging:{getPixels:async(o)=>{ if(!o.sourceBounds) return {imageData:{dispose(){},width:1080,height:135,components:3,getData:async()=>new Uint8Array(1080*135*3)}};
+        const b=o.sourceBounds, c=o.applyAlpha?3:4; const sb={left:b.left,top:b.top+(b.left===0?40:0),right:b.right,bottom:b.bottom};
+        const w=sb.right-sb.left,h=sb.bottom-sb.top,d=new Uint8Array(w*h*c);
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=(y*w+x)*c,X=sb.left+x;d[p]=(X/42)%255;d[p+1]=(y/6)%255;d[p+2]=128;if(c===4)d[p+3]=255;}
+        window.__reads=(window.__reads||0)+1;
+        return {sourceBounds:sb,imageData:{dispose(){},width:w,height:h,components:c,getData:async()=>d}};},
+      encodeImageData:async()=>SAMPLE} },
+    uxp:{storage:{localFileSystem:{getEntryForPersistentToken:async()=>({nativePath:"H:\\Gelatomania\\Diciembre\\images",createFile:async(n)=>({name:n,write:async(buf)=>{(window.__files=window.__files||{})[n]=Array.from(new Uint8Array(buf));}})})},formats:{binary:"bin"}}}
   };
   localStorage.setItem("vulpes.folderToken","x");
-  window.require = (n)=> mods[n] || ({"./lib/strip.js":window.VulpesStrip,"./lib/signs.js":window.VulpesSigns,"./lib/watermark.js":window.VulpesWatermark,"./lib/grid.js":window.VulpesGrid})[n];
+  // require mínimo (CommonJS síncrono) para cargar las librerías del plugin tal cual.
+  const cache = {};
+  function cjs(path) {
+    if (cache[path]) return cache[path].exports;
+    const x = new XMLHttpRequest(); x.open("GET", path, false); x.send();
+    const m = { exports: {} }; cache[path] = m;
+    const dir = path.replace(/[^/]+$/, "");
+    new Function("module", "exports", "require", x.responseText)(m, m.exports,
+      (n) => n.startsWith(".") ? cjs(new URL(n, location.origin + dir).pathname) : mods[n]);
+    return m.exports;
+  }
+  window.require = (n) => mods[n] || cjs("/plugin/" + n.replace("./", ""));
 </script>
 <script src="../plugin/lib/strip.js"></script><script src="../plugin/lib/signs.js"></script>
-<script src="../plugin/lib/watermark.js"></script><script src="../plugin/lib/grid.js"></script>
+<script src="../plugin/lib/watermark.js"></script>
+<script src="../plugin/lib/grid.js"></script>
 <div id="root" style="position:relative;height:700px"></div>
 <script>
 fetch("../plugin/index.html").then(r=>r.text()).then(h=>{

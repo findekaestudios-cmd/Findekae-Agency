@@ -4,7 +4,7 @@
 © 2026 Findekae Studios. Todos los derechos reservados. Software propietario: ver `plugin/LICENSE.txt`.
 
 ## Instalar
-**Opción A, instalador:** haz doble clic en `dist/VULPES-1.0.4.ccx`. Creative Cloud lo instala y avisa de que no viene del Marketplace: acepta.
+**Opción A, instalador:** haz doble clic en `dist/VULPES-1.1.0.ccx`. Creative Cloud lo instala y avisa de que no viene del Marketplace: acepta.
 **Opción B, si el doble clic falla:** abre *UXP Developer Tool* (desde Creative Cloud), pulsa **Add Plugin**, elige `plugin/manifest.json` y luego **Load**.
 
 Después, en Photoshop: **Plugins › VULPES**. Arrastra el panel a la barra lateral y queda fijo.
@@ -22,6 +22,11 @@ Requisito: Photoshop 2023 (v24.4) o posterior, incluida la Beta.
 | **Limpiar archivos** | Limpia JPG/PNG sueltos sin abrirlos, por ejemplo un logo hecho con IA *antes* de colocarlo en el PSD. |
 
 El documento original nunca se modifica. La carpeta de destino y las preferencias se recuerdan.
+
+**Motor rápido (v1.1):** con *sRGB para redes* activado, VULPES lee los píxeles de cada pieza directamente del documento y codifica el JPG/PNG dentro del plugin. No duplica, aplana ni recorta el PSD, y los archivos nacen sin metadatos (solo cabecera y perfil sRGB). Unas 10 veces más rápido. Con sRGB desactivado, o en piezas de más de 50 MP, usa el método clásico de Photoshop y limpia después.
+El botón de exportar se convierte en **CANCELAR** mientras trabaja.
+
+Componentes de terceros: codificador JPEG basado en *jpeg-js* (BSD-3-Clause) y compresión *pako* (MIT/Zlib). Licencias en `plugin/lib/vendor/`.
 
 ## Cómo funciona la limpieza
 Los metadatos son del **archivo**, no de una capa. Si colocas en el PSD un logo generado con IA, el documento entero hereda su rastro. Al exportar, VULPES descarta todo lo que no sea imagen: el archivo final sale limpio, lo detecte el análisis o no.

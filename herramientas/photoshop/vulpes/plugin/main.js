@@ -14,6 +14,7 @@ const Strip = require("./lib/strip.js");
 const Signs = require("./lib/signs.js");
 const WM = require("./lib/watermark.js");
 const Grid = require("./lib/grid.js");
+const Encode = require("./lib/encode.js");
 
 // ---------------------------------------------------------------------------
 // Estado
@@ -203,10 +204,10 @@ function render() {
   }
   $("summary").innerHTML = summary;
 
-  const can = hasDoc && n > 0 && !state.busy;
+  const can = state.busy || (hasDoc && n > 0);
   const cta = $("exportBtn");
   setClass(cta, "disabled", !can);
-  cta.textContent = state.busy ? "EXPORTANDO…" : (n > 1 ? `EXPORTAR ${n} PIEZAS` : "EXPORTAR");
+  cta.textContent = state.busy ? "CANCELAR" : (n > 1 ? `EXPORTAR ${n} PIEZAS` : "EXPORTAR");
 
   drawPreview(list);
 }
@@ -273,82 +274,128 @@ async function cropTo(r) {
   ], {});
 }
 
+const FAST_MAX_PIXELS = 50e6;      // por pieza; por encima se usa el método clásico
+let cancelRequested = false;
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+/** Escribe bytes (Uint8Array) en un archivo de la carpeta. */
+async function writeBytes(folder, name, bytes) {
+  const file = await folder.createFile(name, { overwrite: true });
+  const buf = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer;
+  await file.write(buf, { format: formats.binary });
+  return file;
+}
+
+/** Método rápido: lee los píxeles de cada pieza del documento (ya en sRGB) y codifica el archivo
+ *  en el propio plugin. Sin duplicar, aplanar ni recortar: el PSD no se toca y los archivos nacen limpios. */
+async function exportFast(list, names, folder, report) {
+  const docId = state.docId, W = state.width, H = state.height;
+  const asJpg = state.format === "jpg";
+  const results = [];
+  for (let i = 0; i < list.length; i++) {
+    if (cancelRequested) break;
+    const r = list[i] || { left: 0, top: 0, right: W, bottom: H };
+    const want = { left: Math.max(0, r.left), top: Math.max(0, r.top), right: Math.min(W, r.right), bottom: Math.min(H, r.bottom) };
+    const w = want.right - want.left, h = want.bottom - want.top;
+    let px = null, got = null, comps = asJpg ? 3 : 4;
+
+    await core.executeAsModal(async () => {
+      try {
+        const res = await imaging.getPixels({ documentID: docId, sourceBounds: want, componentSize: 8,
+          colorSpace: "RGB", colorProfile: "sRGB IEC61966-2.1", applyAlpha: asJpg });
+        comps = res.imageData.components;
+        px = new Uint8Array(await res.imageData.getData({ chunky: true }));   // copia antes de liberar
+        got = res.sourceBounds;
+        res.imageData.dispose();
+      } catch (e) {
+        px = null;                                                           // pieza vacía (sin píxeles)
+      }
+    }, { commandName: "VULPES · Leer píxeles" });
+
+    let data;
+    if (!px || !got) {
+      data = new Uint8Array(w * h * comps);
+      if (asJpg) data.fill(255);
+    } else {
+      data = Encode.place(px, got, want, comps, asJpg ? 255 : 0);
+    }
+    const bytes = asJpg ? Encode.jpg(data, w, h, comps, state.quality) : Encode.png(data, w, h, comps);
+    await writeBytes(folder, names[i], bytes);
+    results.push({ name: names[i], ok: true, traces: Signs.scanBytes(bytes) });
+    report(i + 1);
+    await tick();                                                            // deja respirar a Photoshop y al panel
+  }
+  return results;
+}
+
+/** Método clásico (Photoshop guarda): se usa con sRGB desactivado o piezas gigantes. */
+async function exportClassic(list, names, folder, report) {
+  const saved = [];
+  await core.executeAsModal(async (ctx) => {
+    const src = app.activeDocument;
+    const base = await src.duplicate("vulpes_base", true);
+    try {
+      if (state.format === "jpg") await base.flatten();
+      try { if (base.mode !== constants.DocumentMode.RGB) await base.changeMode(constants.ChangeMode.RGB); } catch (e) { }
+      try { if (base.bitsPerChannel !== constants.BitsPerChannelType.EIGHT) base.bitsPerChannel = constants.BitsPerChannelType.EIGHT; } catch (e) { }
+      if (state.srgb && !/sRGB/i.test(base.colorProfileName || "")) {
+        try { await base.convertProfile("sRGB IEC61966-2.1", constants.Intent.RELATIVECOLORIMETRIC, true, false); } catch (e) { }
+      }
+      const snapshot = base.activeHistoryState;
+      for (let i = 0; i < list.length; i++) {
+        if (ctx.isCancelled || cancelRequested) break;
+        const rect = list[i];
+        if (rect) await cropTo(rect);
+        const file = await folder.createFile(names[i], { overwrite: true });
+        if (state.format === "png") await base.saveAs.png(file, { compression: 6, interlaced: false }, true);
+        else await base.saveAs.jpg(file, { quality: state.quality, embedColorProfile: true }, true);
+        if (rect) base.activeHistoryState = snapshot;
+        saved.push({ name: names[i], file });
+        report(i + 1);
+        ctx.reportProgress({ value: (i + 1) / list.length, commandName: `VULPES · ${i + 1}/${list.length}` });
+      }
+    } finally {
+      base.closeWithoutSaving();
+      app.activeDocument = src;
+    }
+  }, { commandName: "VULPES · Exportar" });
+  return Promise.all(saved.map(async (x) => {
+    try { return { name: x.name, ...(state.clean ? await cleanEntry(x.file) : { ok: true, traces: [] }) }; }
+    catch (e) { return { name: x.name, ok: false, traces: [] }; }
+  }));
+}
+
 async function exportAll() {
-  if (state.busy) return;
+  if (state.busy) { cancelRequested = true; setStatus("Cancelando…", "warn"); return; }
   const list = pieces();
   if (!state.docId || !list.length) return;
   const folder = state.folder || await pickFolder();
   if (!folder) return;
 
   const names = fileNames(list);
-  const results = [];
-  let cancelled = false;
+  const maxPiece = Math.max(...list.map((r) => r ? (r.right - r.left) * (r.bottom - r.top) : state.width * state.height));
+  const fast = state.srgb && maxPiece <= FAST_MAX_PIXELS;
   const t0 = Date.now();
-  let tPrep = t0;
-  const saved = [];
+  cancelRequested = false;
   state.busy = true;
   setProgress(0);
-  setStatus("Preparando…");
+  setStatus("Exportando…");
   render();
 
+  const report = (n) => { setProgress(n / list.length); setStatus(`${n} / ${list.length}  ·  ${names[n - 1]}`); };
   try {
-    await core.executeAsModal(async (ctx) => {
-      const src = app.activeDocument;
-      const base = await src.duplicate("vulpes_base", true);     // copia con capas visibles fusionadas
-      try {
-        if (state.format === "jpg") await base.flatten();
-        try { if (base.mode !== constants.DocumentMode.RGB) await base.changeMode(constants.ChangeMode.RGB); } catch (e) { }
-        try { if (base.bitsPerChannel !== constants.BitsPerChannelType.EIGHT) base.bitsPerChannel = constants.BitsPerChannelType.EIGHT; } catch (e) { }
-        if (state.srgb) {
-          let isSrgb = false;
-          try { isSrgb = /sRGB/i.test(base.colorProfileName || ""); } catch (e) { }
-          if (!isSrgb) { try { await base.convertProfile("sRGB IEC61966-2.1", constants.Intent.RELATIVECOLORIMETRIC, true, false); } catch (e) { } }
-        }
-        tPrep = Date.now();
-
-        // Un solo documento de trabajo: recortar → guardar → volver al estado inicial.
-        // Sin duplicar ni cambiar de documento por cada pieza (mucho más rápido).
-        const snapshot = base.activeHistoryState;
-        for (let i = 0; i < list.length; i++) {
-          if (ctx.isCancelled) { cancelled = true; break; }
-          const rect = list[i];
-          if (rect) await cropTo(rect);
-          const file = await folder.createFile(names[i], { overwrite: true });
-          if (state.format === "png") await base.saveAs.png(file, { compression: 6, interlaced: false }, true);
-          else await base.saveAs.jpg(file, { quality: state.quality, embedColorProfile: true }, true);
-          if (rect) base.activeHistoryState = snapshot;
-
-          saved.push({ name: names[i], file });
-          const p = (i + 1) / list.length;
-          setProgress(p);
-          setStatus(`${i + 1} / ${list.length}  ·  ${names[i]}`);
-          ctx.reportProgress({ value: p, commandName: `VULPES · ${i + 1}/${list.length}` });
-        }
-      } finally {
-        base.closeWithoutSaving();
-        app.activeDocument = src;
-      }
-    }, { commandName: "VULPES · Exportar" });
-
-    const tSave = Date.now();
-    if (state.clean) setStatus(`Limpiando y verificando ${saved.length} archivo(s)…`);
-    const cleaned = await Promise.all(saved.map(async (x) => {
-      try { return { name: x.name, ...(state.clean ? await cleanEntry(x.file) : { ok: true, traces: [] }) }; }
-      catch (e) { return { name: x.name, ok: false, traces: [] }; }
-    }));
-    results.push(...cleaned);
+    const results = fast ? await exportFast(list, names, folder, report) : await exportClassic(list, names, folder, report);
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
-    console.log(`VULPES · preparar ${(tPrep - t0) / 1000}s · guardar ${(tSave - tPrep) / 1000}s · limpiar ${(Date.now() - tSave) / 1000}s`);
     const dirty = results.filter((r) => !r.ok || r.traces.length);
-    if (cancelled) { setStatus(`Cancelado · ${results.length} de ${list.length} exportados`, "warn"); return; }
-    const detail = `preparar ${((tPrep - t0) / 1000).toFixed(1)} s · guardar ${((tSave - tPrep) / 1000).toFixed(1)} s`;
-    if (state.clean && !dirty.length) setStatus(`✓ ${results.length} archivo(s) en ${secs} s (${detail}) · verificados sin metadatos de IA`, "ok");
-    else if (state.clean) setStatus(`⚠ ${dirty.length} archivo(s) con rastros: ${dirty.map((d) => d.name).join(", ")}`, "warn");
-    else setStatus(`✓ ${results.length} archivo(s) exportados (sin limpieza)`, "ok");
+    if (cancelRequested) setStatus(`Cancelado · ${results.length} de ${list.length} exportados`, "warn");
+    else if (dirty.length) setStatus(`⚠ ${dirty.length} archivo(s) con rastros: ${dirty.map((d) => d.name).join(", ")}`, "warn");
+    else setStatus(`✓ ${results.length} archivo(s) en ${secs} s · ${fast || state.clean ? "sin metadatos de IA" : "sin limpieza"}`, "ok");
   } catch (e) {
     setStatus("Error: " + (e.message || e), "warn");
   } finally {
     state.busy = false;
+    cancelRequested = false;
     render();
   }
 }
