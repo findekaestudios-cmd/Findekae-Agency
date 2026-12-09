@@ -113,7 +113,7 @@ let refreshTimer = null;
 function scheduleRefresh(withThumb) {
   if (state.busy) return;
   clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(() => refresh(withThumb), 350);
+  refreshTimer = setTimeout(() => refresh(withThumb), 600);
 }
 
 async function refresh(withThumb) {
@@ -280,6 +280,8 @@ async function exportAll() {
 
   const names = fileNames(list);
   const results = [];
+  let cancelled = false;
+  const t0 = Date.now();
   state.busy = true;
   setProgress(0);
   setStatus("Preparando…");
@@ -295,16 +297,17 @@ async function exportAll() {
         try { if (base.bitsPerChannel !== constants.BitsPerChannelType.EIGHT) base.bitsPerChannel = constants.BitsPerChannelType.EIGHT; } catch (e) { }
         if (state.srgb) { try { await base.convertProfile("sRGB IEC61966-2.1", constants.Intent.RELATIVECOLORIMETRIC, true, false); } catch (e) { } }
 
+        // Un solo documento de trabajo: recortar → guardar → volver al estado inicial.
+        // Sin duplicar ni cambiar de documento por cada pieza (mucho más rápido).
+        const snapshot = base.activeHistoryState;
         for (let i = 0; i < list.length; i++) {
+          if (ctx.isCancelled) { cancelled = true; break; }
           const rect = list[i];
-          const piece = rect ? await base.duplicate("vulpes_pieza") : base;
-          app.activeDocument = piece;
           if (rect) await cropTo(rect);
           const file = await folder.createFile(names[i], { overwrite: true });
-          if (state.format === "png") await piece.saveAs.png(file, { compression: 6, interlaced: false }, true);
-          else await piece.saveAs.jpg(file, { quality: state.quality, embedColorProfile: true }, true);
-          if (piece !== base) piece.closeWithoutSaving();
-          app.activeDocument = base;
+          if (state.format === "png") await base.saveAs.png(file, { compression: 6, interlaced: false }, true);
+          else await base.saveAs.jpg(file, { quality: state.quality, embedColorProfile: true }, true);
+          if (rect) base.activeHistoryState = snapshot;
 
           const res = state.clean ? await cleanEntry(file) : { ok: true, traces: [] };
           results.push({ name: names[i], ...res });
@@ -319,8 +322,10 @@ async function exportAll() {
       }
     }, { commandName: "VULPES · Exportar" });
 
+    const secs = ((Date.now() - t0) / 1000).toFixed(1);
     const dirty = results.filter((r) => !r.ok || r.traces.length);
-    if (state.clean && !dirty.length) setStatus(`✓ ${results.length} archivo(s) · verificados sin metadatos de IA`, "ok");
+    if (cancelled) { setStatus(`Cancelado · ${results.length} de ${list.length} exportados`, "warn"); return; }
+    if (state.clean && !dirty.length) setStatus(`✓ ${results.length} archivo(s) en ${secs} s · verificados sin metadatos de IA`, "ok");
     else if (state.clean) setStatus(`⚠ ${dirty.length} archivo(s) con rastros: ${dirty.map((d) => d.name).join(", ")}`, "warn");
     else setStatus(`✓ ${results.length} archivo(s) exportados (sin limpieza)`, "ok");
   } catch (e) {
@@ -363,6 +368,7 @@ async function detect() {
   if (!doc) return;
   const report = $("report");
   report.innerHTML = `<div class="r-card"><div class="r-title">Analizando…</div></div>`;
+  scrollToReport();
 
   let signs = [], wm = { found: [] }, wmError = "", sources = [];
   try {
@@ -410,6 +416,12 @@ async function detect() {
   html += `<div class="r-card"><div class="r-title">Fuera del alcance de un plugin</div>`;
   html += `<div class="r-muted">Google SynthID (Gemini, Imagen) y Adobe TrustMark van dentro de los píxeles y solo se leen con el detector de su fabricante. Ningún metadato las contiene, así que limpiar archivos no les afecta.</div></div>`;
   report.innerHTML = html;
+  scrollToReport();
+}
+
+function scrollToReport() {
+  const app = $("app");
+  setTimeout(() => { try { app.scrollTop = $("report").offsetTop - 12; } catch (e) { } }, 50);
 }
 
 // ---------------------------------------------------------------------------
@@ -461,8 +473,10 @@ function bind() {
   $("refresh").addEventListener("click", () => refresh(true));
   window.addEventListener("resize", () => render());
 
-  action.addNotificationListener(["select", "open", "close", "make", "delete", "set", "duplicate", "imageSize", "canvasSize", "crop"], (event) => {
-    scheduleRefresh(event === "open" || event === "select");
+  // Solo eventos que pueden cambiar documento, tamaño o sectores. La miniatura
+  // se regenera únicamente al cambiar de documento (o con ↻).
+  action.addNotificationListener(["select", "open", "close", "make", "delete", "imageSize", "canvasSize", "crop"], () => {
+    scheduleRefresh(false);
   });
 }
 

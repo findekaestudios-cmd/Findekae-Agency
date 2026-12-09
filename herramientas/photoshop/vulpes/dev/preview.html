@@ -22,7 +22,7 @@ body{width:300px;font-family:"Segoe UI",system-ui,sans-serif} input{background:#
 </script>
 <script src="../plugin/lib/strip.js"></script><script src="../plugin/lib/signs.js"></script>
 <script src="../plugin/lib/watermark.js"></script><script src="../plugin/lib/grid.js"></script>
-<div id="root"></div>
+<div id="root" style="position:relative;height:700px"></div>
 <script>
 fetch("../plugin/index.html").then(r=>r.text()).then(h=>{
   const body=h.split("<body>")[1].split("<script")[0];
