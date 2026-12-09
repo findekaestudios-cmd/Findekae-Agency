@@ -212,8 +212,20 @@ function render() {
   drawPreview(list);
 }
 
+let previewKey = "", previewTimer = null;
+
+/** Dibuja la vista previa en el siguiente ciclo y solo si cambió algo: el clic responde al instante. */
 function drawPreview(list) {
+  const key = [state.docId, state.width, state.height, state.mode, state.rows, state.cols,
+    state.mode === "slices" ? list.map((r) => `${r.left},${r.top},${r.right},${r.bottom}`).join(";") : "", $("stage").clientWidth].join("|");
+  if (key === previewKey) return;
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => { previewKey = key; paintPreview(list); }, 16);
+}
+
+function paintPreview(list) {
   const stage = $("stage"), canvas = $("canvas"), overlay = $("overlay");
+  const frag = document.createDocumentFragment ? document.createDocumentFragment() : null;
   overlay.innerHTML = "";
   if (!state.docId || !state.width) { canvas.style.width = "0px"; canvas.style.height = "0px"; return; }
   const maxW = Math.max(60, stage.clientWidth - 20), maxH = 150;
@@ -225,8 +237,8 @@ function drawPreview(list) {
 
   if (state.mode === "grid") {
     const g = Grid.guides(w, h, state.rows, state.cols);
-    for (const x of g.vertical) { const d = document.createElement("div"); d.className = "cut-v"; d.style.left = Math.round(x) + "px"; overlay.appendChild(d); }
-    for (const y of g.horizontal) { const d = document.createElement("div"); d.className = "cut-h"; d.style.top = Math.round(y) + "px"; overlay.appendChild(d); }
+    for (const x of g.vertical) { const d = document.createElement("div"); d.className = "cut-v"; d.style.left = Math.round(x) + "px"; (frag || overlay).appendChild(d); }
+    for (const y of g.horizontal) { const d = document.createElement("div"); d.className = "cut-h"; d.style.top = Math.round(y) + "px"; (frag || overlay).appendChild(d); }
   } else if (state.mode === "slices") {
     list.forEach((r, i) => {
       const d = document.createElement("div");
@@ -236,9 +248,10 @@ function drawPreview(list) {
       d.style.width = Math.max(2, Math.round((r.right - r.left) * k)) + "px";
       d.style.height = Math.max(2, Math.round((r.bottom - r.top) * k)) + "px";
       if (list.length <= 40) { const t = document.createElement("div"); t.className = "slice-n"; t.textContent = String(i + 1); d.appendChild(t); }
-      overlay.appendChild(d);
+      (frag || overlay).appendChild(d);
     });
   }
+  if (frag) overlay.appendChild(frag);
 }
 
 function setStatus(text, kind) {
@@ -532,7 +545,13 @@ function isSliceEvent(desc) {
 function clampInt(v, min, max) { v = parseInt(v, 10); return isNaN(v) ? min : Math.min(max, Math.max(min, v)); }
 
 function bind() {
-  all("#modeSeg .seg-item").forEach((el) => el.addEventListener("click", () => { state.mode = el.getAttribute("data-mode"); savePrefs(); render(); }));
+  all("#modeSeg .seg-item").forEach((el) => el.addEventListener("click", () => {
+    const mode = el.getAttribute("data-mode");
+    if (mode === state.mode) return;
+    state.mode = mode;
+    all("#modeSeg .seg-item").forEach((x) => setClass(x, "on", x === el));   // respuesta inmediata
+    setTimeout(() => { render(); savePrefs(); }, 0);
+  }));
   all(".step").forEach((el) => el.addEventListener("click", () => {
     state[el.getAttribute("data-k")] = clampInt(state[el.getAttribute("data-k")] + (+el.getAttribute("data-d")), 1, 50);
     savePrefs(); render();
