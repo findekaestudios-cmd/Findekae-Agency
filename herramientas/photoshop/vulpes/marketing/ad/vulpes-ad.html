@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<!-- VULPES · Anuncio 9:16 · © 2026 Findekae Studios. Todos los derechos reservados.
+     Animación determinista: window.render(t) dibuja el fotograma del segundo t.
+     Abrir con ?play para verla en tiempo real en el navegador. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>VULPES · Anuncio</title>
+<style>
+  :root{--o:#f26b1d;--o2:#ff8a3d;--cream:#fff3ea;--bg:#0c0a09;--mut:#8b8480}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1080px;height:1920px;background:var(--bg);overflow:hidden}
+  body{font-family:"Inter Display","Inter",system-ui,sans-serif;color:#f5f1ee;-webkit-font-smoothing:antialiased}
+  #stage{position:relative;width:1080px;height:1920px;overflow:hidden}
+  .abs{position:absolute}
+  .glow{position:absolute;width:1400px;height:1400px;border-radius:50%;
+        background:radial-gradient(closest-side,rgba(242,107,29,.32),rgba(242,107,29,.08) 55%,transparent 75%)}
+  #grain{position:absolute;inset:0;opacity:.07;mix-blend-mode:overlay}
+  .scene{position:absolute;inset:0;opacity:0}
+  .center{left:0;right:0;text-align:center}
+  .kicker{font:600 30px/1 "Inter";letter-spacing:.32em;color:var(--o2);text-transform:uppercase}
+  .h1{font-weight:700;font-size:96px;line-height:1.02;letter-spacing:-.035em}
+  .h2{font-weight:600;font-size:62px;line-height:1.08;letter-spacing:-.025em}
+  .sub{font:500 38px/1.35 "Inter";color:#cfc8c3;letter-spacing:-.01em}
+  .o{color:var(--o)}
+  .mono{font-family:"JetBrains Mono",monospace}
+  .word{display:inline-block;will-change:transform}
+  /* S1 */
+  #timer{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:300px;letter-spacing:-.04em;
+         color:transparent;-webkit-text-stroke:3px rgba(255,255,255,.09)}
+  .strike{position:absolute;left:-2%;top:55%;height:10px;background:var(--o);border-radius:6px}
+  /* S2 */
+  #logo{width:420px;height:420px}
+  #word{font-weight:800;font-size:150px;letter-spacing:.18em;padding-left:.18em}
+  /* S3 */
+  .strip{left:60px;width:960px;height:120px;border-radius:14px;overflow:hidden;display:flex;
+         box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .cut{position:absolute;top:-30px;width:4px;height:180px;background:var(--o);border-radius:4px;
+       box-shadow:0 0 24px rgba(242,107,29,.9)}
+  .card{position:absolute;width:176px;height:220px;border-radius:16px;overflow:hidden;
+        box-shadow:0 24px 50px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06)}
+  .badge{position:absolute;left:12px;top:12px;min-width:40px;height:40px;border-radius:12px;background:var(--o);
+         color:#fff;font:700 22px/40px "Inter";text-align:center;padding:0 8px}
+  .art{position:absolute;inset:0}
+  .chip{display:inline-flex;align-items:center;gap:14px;padding:18px 28px;border-radius:999px;
+        background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);font:600 32px/1 "Inter"}
+  .dot{width:14px;height:14px;border-radius:50%;background:var(--o)}
+  /* S4 */
+  .file{left:110px;width:860px;border-radius:32px;background:linear-gradient(180deg,#1b1715,#141110);
+        border:1px solid rgba(255,255,255,.08);box-shadow:0 40px 100px rgba(0,0,0,.6);padding:44px 48px}
+  .fhead{display:flex;align-items:center;gap:24px;padding-bottom:30px;border-bottom:1px solid rgba(255,255,255,.08)}
+  .fthumb{width:96px;height:120px;border-radius:14px;overflow:hidden;position:relative}
+  .row{position:relative;display:flex;justify-content:space-between;align-items:center;padding:26px 0;
+       border-bottom:1px solid rgba(255,255,255,.06);font:500 34px/1 "Inter"}
+  .row:last-child{border-bottom:0}
+  .tag{font:700 24px/1 "JetBrains Mono";padding:10px 14px;border-radius:10px;background:rgba(242,107,29,.14);color:var(--o2);margin-right:22px}
+  .rl{display:flex;align-items:center}
+  .rv{color:var(--mut);font-size:28px}
+  .rstrike{position:absolute;left:0;top:50%;height:4px;background:var(--o);border-radius:4px}
+  .ok{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:34px;padding:26px;border-radius:20px;
+      background:rgba(64,196,120,.1);color:#6fe0a0;font:700 36px/1 "Inter"}
+  /* S5 */
+  .scan{left:190px;width:700px;height:875px;border-radius:28px;overflow:hidden;box-shadow:0 40px 100px rgba(0,0,0,.6)}
+  .beam{position:absolute;left:0;right:0;height:140px;
+        background:linear-gradient(180deg,transparent,rgba(242,107,29,.35) 85%,var(--o) 100%)}
+  .res{left:90px;width:900px;display:flex;flex-direction:column;gap:22px}
+  .rchip{display:flex;justify-content:space-between;align-items:center;padding:28px 34px;border-radius:22px;
+         background:rgba(20,17,16,.92);border:1px solid rgba(255,255,255,.09);font:600 34px/1 "Inter";
+         box-shadow:0 20px 50px rgba(0,0,0,.5)}
+  .rchip b{color:#6fe0a0;font-weight:700}
+  /* S6 */
+  .phone{left:300px;width:480px;height:800px;border-radius:36px;overflow:hidden;
+         box-shadow:0 50px 120px rgba(0,0,0,.7),0 0 0 2px rgba(255,255,255,.08)}
+  .phone img{display:block;width:100%}
+  .fade{position:absolute;left:0;right:0;bottom:0;height:300px;background:linear-gradient(180deg,transparent,var(--bg))}
+  #price{font-weight:800;font-size:220px;letter-spacing:-.05em;line-height:1}
+  .cta{display:inline-block;padding:36px 80px;border-radius:999px;background:var(--o);color:#fff;
+       font:800 46px/1 "Inter";letter-spacing:-.01em;box-shadow:0 20px 60px rgba(242,107,29,.45)}
+  .brand{font:600 26px/1 "Inter";letter-spacing:.3em;color:var(--mut);text-transform:uppercase}
+  #bar{position:absolute;left:0;top:0;height:6px;background:var(--o)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="glow" id="g1"></div>
+  <div class="glow" id="g2" style="width:1000px;height:1000px"></div>
+
+  <!-- S1 · Hook -->
+  <div class="scene" id="s1">
+    <div class="abs center" id="timer" style="top:250px">10:00</div>
+    <div class="abs center h1" style="top:720px" id="q1">
+      <span class="word">¿Exportar</span> <span class="word">un</span> <span class="word">carrusel</span><br>
+      <span class="word">te</span> <span class="word">toma</span>
+      <span class="word" style="position:relative" id="tenmin">10 minutos?<i class="strike" id="st1"></i></span>
+    </div>
+    <div class="abs center h1" style="top:1080px" id="q2">Hazlo en <span class="o">1 segundo.</span></div>
+  </div>
+
+  <!-- S2 · Logo -->
+  <div class="scene" id="s2">
+    <div class="abs" style="left:330px;top:480px" id="logoWrap">
+      <svg id="logo" viewBox="0 0 512 512">
+        <defs>
+          <path id="v" d="M40 56 L146 56 L258 314 C 282 226, 322 128, 392 86 C 424 66, 462 54, 496 50 C 474 70, 462 98, 460 134 C 458 296, 372 420, 232 462 Z"/>
+          <clipPath id="c"><use href="#v"/></clipPath>
+          <clipPath id="rev"><rect id="revRect" x="0" y="0" width="512" height="512"/></clipPath>
+          <linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7F2E"/><stop offset="1" stop-color="#E2560F"/></linearGradient>
+        </defs>
+        <g clip-path="url(#rev)">
+          <use href="#v" fill="url(#gr)"/>
+          <g clip-path="url(#c)">
+            <path d="M258 314 C 282 226, 322 128, 392 86 L 396 100 C 336 146, 298 236, 266 346 Z" fill="#C9480C" opacity="0.55"/>
+            <path id="tip" d="M350 104 C 382 128, 408 132, 424 118 C 430 142, 448 158, 474 160 L 520 160 L 520 0 L 350 0 Z" fill="#FFF3EA"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <div class="abs center" style="top:980px" id="word">VULPES</div>
+    <div class="abs center sub" style="top:1190px;font-size:44px;color:#e9e2dd" id="tagline">
+      <span class="word">Corta.</span> <span class="word o">Limpia.</span> <span class="word">Verifica.</span>
+    </div>
+    <div class="abs center kicker" style="top:1300px;color:var(--mut);font-size:24px" id="pl">Plugin para Adobe Photoshop</div>
+  </div>
+
+  <!-- S3 · Corta -->
+  <div class="scene" id="s3">
+    <div class="abs center kicker" style="top:240px">01 · Corta</div>
+    <div class="abs center h2" style="top:310px" id="t3">Tu carrusel,<br>en piezas perfectas.</div>
+    <div class="abs strip" style="top:640px" id="strip"></div>
+    <div id="cuts"></div>
+    <div id="cards"></div>
+    <div class="abs center" style="top:1610px" id="c3">
+      <span class="chip"><i class="dot"></i>Sectores o cuadrícula</span>
+      <span class="chip mono" style="margin-left:14px" id="sec">0.0 s</span>
+    </div>
+  </div>
+
+  <!-- S4 · Limpia -->
+  <div class="scene" id="s4">
+    <div class="abs center kicker" style="top:240px">02 · Limpia</div>
+    <div class="abs center h2" style="top:310px">Cero metadatos ocultos.<br><span style="color:#cfc8c3">Píxeles intactos.</span></div>
+    <div class="abs file" style="top:620px" id="file">
+      <div class="fhead">
+        <div class="fthumb" id="fth"></div>
+        <div>
+          <div style="font:700 40px/1.1 'Inter'">campaña_01.jpg</div>
+          <div class="mono" style="color:var(--mut);font-size:26px;margin-top:12px">1080 × 1350 · sRGB</div>
+        </div>
+      </div>
+      <div id="rows"></div>
+      <div class="ok" id="ok">✓ Archivo limpio</div>
+    </div>
+  </div>
+
+  <!-- S5 · Verifica -->
+  <div class="scene" id="s5">
+    <div class="abs center kicker" style="top:240px">03 · Verifica</div>
+    <div class="abs center h2" style="top:310px">Detecta rastros de IA<br>antes de publicar.</div>
+    <div class="abs scan" style="top:560px" id="scan"><div class="art" id="scanArt"></div><div class="beam" id="beam"></div></div>
+    <div class="abs res" style="top:1280px" id="res"></div>
+  </div>
+
+  <!-- S6 · CTA -->
+  <div class="scene" id="s6">
+    <div class="abs phone" style="top:150px" id="phone"><img src="panel.png" alt=""><div class="fade"></div></div>
+    <div class="abs center" style="top:1010px" id="pw"><span id="price">$10</span></div>
+    <div class="abs center sub" style="top:1250px" id="pd">Pago único · Windows y Mac</div>
+    <div class="abs center" style="top:1380px" id="ctaW"><span class="cta" id="cta">Consíguelo hoy</span></div>
+    <div class="abs center brand" style="top:1700px" id="by">Creado por Findekae Studios</div>
+  </div>
+
+  <canvas id="grain" width="540" height="960"></canvas>
+  <div id="bar"></div>
+</div>
+
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const DUR=21;
+  const cl=x=>x<0?0:x>1?1:x;
+  const k=(t,a,b)=>cl((t-a)/(b-a));
+  const eo=x=>1-Math.pow(1-x,3);            // ease-out cubic
+  const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+  const back=x=>{const c=1.70158,c3=c+1;return 1+c3*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+  const lerp=(a,b,x)=>a+(b-a)*x;
+  const set=(el,o)=>{for(const p in o)el.style[p]=o[p]};
+
+  // escena visible: fundido de entrada y salida con desenfoque
+  function scene(el,t,a,b,f){
+    f=f||.35;
+    const i=eo(k(t,a,a+f)), o=1-eio(k(t,b-f,b));
+    const v=Math.min(i,o);
+    set(el,{opacity:v,filter:v<1?`blur(${(1-v)*14}px)`:'none',
+            transform:`scale(${lerp(1.04,1,i)*lerp(1,.97,1-o)})`});
+    return v>0;
+  }
+
+  // ---------- arte de las piezas (paleta cálida, determinista) ----------
+  const PAL=[["#f2b26b","#c4541c"],["#f6e6d6","#e0a27a"],["#c9d27a","#6f8f3a"],["#f3cfa6","#a8683a"],
+             ["#5a2e1c","#e27a3a"],["#f1d9b8","#b6875a"],["#ead8c8","#8a5a3a"],["#f4e2cf","#c9a07a"],
+             ["#b8321e","#f0a070"],["#f6e3d0","#d08a5a"]];
+  function art(i){
+    const [a,b]=PAL[i%10];
+    return `background:radial-gradient(circle at 50% 58%,${b} 0 26%,transparent 27%),
+            linear-gradient(160deg,${a},${a} 60%,${b}55)`;
+  }
+
+  // tira y piezas
+  const strip=$('strip'), cuts=$('cuts'), cards=$('cards');
+  for(let i=0;i<10;i++){
+    const d=document.createElement('div');d.style.cssText=`flex:1;position:relative;${art(i)}`;strip.appendChild(d);
+    if(i){const c=document.createElement('div');c.className='cut';c.style.left=(60+96*i-2)+'px';c.style.top='610px';cuts.appendChild(c);}
+    const cd=document.createElement('div');cd.className='card';
+    cd.innerHTML=`<div class="art" style="${art(i)}"></div><div class="badge">${String(i+1).padStart(2,'0')}</div>`;
+    cards.appendChild(cd);
+  }
+  $('fth').innerHTML=`<div class="art" style="${art(0)}"></div>`;
+  $('scanArt').innerHTML=`<div class="art" style="${art(4)}"></div>`;
+
+  // filas de metadatos
+  const ROWS=[["EXIF","Cámara · Software"],["XMP","Historial de edición"],["IPTC","Autor · Créditos"],
+              ["C2PA","Credenciales de contenido"],["PROMPT","Texto del generador"]];
+  const rowsEl=$('rows');
+  ROWS.forEach(([t,v])=>{const r=document.createElement('div');r.className='row';
+    r.innerHTML=`<div class="rl"><span class="tag">${t}</span><span class="rn">${v}</span></div><span class="rv">detectado</span><i class="rstrike"></i>`;
+    rowsEl.appendChild(r);});
+  const rowEls=[...rowsEl.children];
+
+  // chips de verificación
+  const RES=[["Metadatos de IA","Ninguno"],["Credenciales C2PA","Ninguna"],["Marca Stable Diffusion","No detectada"]];
+  const resEl=$('res');
+  RES.forEach(([a,b])=>{const r=document.createElement('div');r.className='rchip';r.innerHTML=`<span>${a}</span><b>✓ ${b}</b>`;resEl.appendChild(r);});
+  const resEls=[...resEl.children];
+
+  // grano determinista
+  (function(){const c=$('grain'),x=c.getContext('2d'),im=x.createImageData(540,960);let s=7;
+    for(let i=0;i<im.data.length;i+=4){s=(s*16807)%2147483647;const v=s&255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;}
+    x.putImageData(im,0,0);})();
+
+  const words1=[...$('q1').querySelectorAll('.word')];
+  const words2=[...$('tagline').querySelectorAll('.word')];
+
+  window.DURATION=DUR;
+  window.render=function(t){
+    // fondo vivo
+    set($('g1'),{left:(-160+Math.sin(t*.35)*120)+'px',top:(-300+Math.cos(t*.27)*160)+'px'});
+    set($('g2'),{left:(380+Math.cos(t*.3)*120)+'px',top:(1150+Math.sin(t*.22)*140)+'px'});
+    $('bar').style.width=(t/DUR*100)+'%';
+
+    // S1 · 0 – 2.9
+    if(scene($('s1'),t,-1,2.9)){
+      const n=Math.max(0,600-Math.floor(eio(k(t,0,2.3))*599));
+      $('timer').textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+      words1.forEach((w,i)=>{const x=eo(k(t,.05+i*.08,.45+i*.08));
+        set(w,{opacity:x,transform:`translateY(${(1-x)*60}px)`});});
+      $('st1').style.width=(eo(k(t,1.25,1.55))*104)+'%';
+      $('tenmin').style.color=t>1.3?'#6b6460':'';
+      const x2=back(k(t,1.55,2.0));
+      set($('q2'),{opacity:k(t,1.55,1.75),transform:`translateY(${(1-x2)*80}px) scale(${lerp(.9,1,x2)})`});
+    }
+    // S2 · 2.9 – 5.4
+    if(scene($('s2'),t,2.9,5.4)){
+      const r=eio(k(t,2.95,3.75));
+      // revela el trazo de la V de abajo-izquierda a la cola
+      $('revRect').setAttribute('y',String(lerp(512,0,r)));
+      const s=back(k(t,2.95,3.7));
+      set($('logoWrap'),{transform:`scale(${lerp(.7,1,s)}) rotate(${lerp(-8,0,s)}deg)`});
+      // la cola "se agita"
+      const wag=Math.sin(Math.max(0,t-3.6)*9)*Math.exp(-Math.max(0,t-3.6)*2.6)*5;
+      $('tip').setAttribute('transform',`rotate(${wag} 420 120)`);
+      const w=eo(k(t,3.5,4.2));
+      set($('word'),{opacity:w,letterSpacing:lerp(.6,.18,w)+'em',paddingLeft:lerp(.6,.18,w)+'em'});
+      words2.forEach((el,i)=>{const x=eo(k(t,4.1+i*.18,4.45+i*.18));set(el,{opacity:x,transform:`translateY(${(1-x)*30}px)`});});
+      $('pl').style.opacity=k(t,4.6,4.9);
+    }
+    // S3 · 5.4 – 9.6
+    if(scene($('s3'),t,5.4,9.6)){
+      const a=eo(k(t,5.5,5.9));
+      set($('t3'),{opacity:a,transform:`translateY(${(1-a)*40}px)`});
+      const sIn=eo(k(t,5.6,6.1)), sOut=k(t,7.15,7.35);
+      set(strip,{opacity:sIn*(1-sOut),transform:`translateX(${(1-sIn)*-200}px)`});
+      [...cuts.children].forEach((c,i)=>{const x=eo(k(t,6.25+i*.06,6.45+i*.06));
+        set(c,{opacity:x*(1-sOut),transform:`scaleY(${x})`});});
+      const fly=t>=7.15;
+      [...cards.children].forEach((c,i)=>{
+        const col=i%5,row=Math.floor(i/5);
+        const tx=60+col*(176+20)+2, ty=840+row*(220+30);
+        const fx=60+i*96-40, fy=640-50;
+        const x=back(k(t,7.15+i*.05,7.75+i*.05));
+        set(c,{display:fly?'block':'none',left:lerp(fx,tx,x)+'px',top:lerp(fy,ty,x)+'px',
+               transform:`scale(${lerp(.55,1,x)}) rotate(${(1-x)*(i%2?6:-6)}deg)`,opacity:k(t,7.15+i*.05,7.3+i*.05)});
+      });
+      const c=eo(k(t,7.9,8.3));
+      set($('c3'),{opacity:c,transform:`translateY(${(1-c)*30}px)`});
+      $('sec').textContent=(Math.min(.9,k(t,7.15,8.0)*.9)).toFixed(1)+' s · 10 piezas';
+    }
+    // S4 · 9.6 – 13.4
+    if(scene($('s4'),t,9.6,13.4)){
+      const f=eo(k(t,9.7,10.2));
+      set($('file'),{opacity:f,transform:`translateY(${(1-f)*80}px)`});
+      rowEls.forEach((r,i)=>{
+        const ap=eo(k(t,9.9+i*.07,10.25+i*.07));
+        const s=eo(k(t,10.6+i*.22,10.85+i*.22));
+        r.querySelector('.rstrike').style.width=(s*100)+'%';
+        r.style.opacity=ap*lerp(1,.38,s);
+        r.querySelector('.rv').textContent=s>.5?'eliminado':'detectado';
+        r.querySelector('.rv').style.color=s>.5?'#f26b1d':'';
+      });
+      const o=back(k(t,11.9,12.3));
+      set($('ok'),{opacity:k(t,11.9,12.05),transform:`scale(${lerp(.85,1,o)})`});
+    }
+    // S5 · 13.4 – 16.4
+    if(scene($('s5'),t,13.4,16.4)){
+      const s=eo(k(t,13.5,13.9));
+      set($('scan'),{opacity:s,transform:`scale(${lerp(.92,1,s)})`});
+      const b=eio(k(t,13.8,15.0));
+      set($('beam'),{top:lerp(-140,875,b)+'px',opacity:t<15.05?1:0});
+      resEls.forEach((r,i)=>{const x=back(k(t,14.4+i*.25,14.8+i*.25));
+        set(r,{opacity:k(t,14.4+i*.25,14.55+i*.25),transform:`translateY(${(1-x)*50}px)`});});
+    }
+    // S6 · 16.4 – 21
+    if(scene($('s6'),t,16.4,22)){
+      const p=eo(k(t,16.5,17.2));
+      set($('phone'),{opacity:p,transform:`translateY(${lerp(140,0,p)+Math.sin(t*1.4)*6}px) rotate(${lerp(4,-1.5,p)}deg)`});
+      const pr=back(k(t,17.0,17.5));
+      set($('pw'),{opacity:k(t,17,17.15),transform:`scale(${lerp(1.5,1,pr)})`});
+      $('pd').style.opacity=eo(k(t,17.4,17.8));
+      const c=back(k(t,17.8,18.3));
+      const pulse=1+Math.max(0,Math.sin((t-18.6)*4.2))*.035*(t>18.6?1:0);
+      set($('ctaW'),{opacity:k(t,17.8,17.95),transform:`scale(${lerp(.8,1,c)*pulse})`});
+      $('by').style.opacity=eo(k(t,18.4,18.9));
+    }
+  };
+
+  if(location.search.includes('play')){
+    const t0=performance.now();
+    (function loop(){render(((performance.now()-t0)/1000)%DUR);requestAnimationFrame(loop);})();
+  } else render(0);
+})();
+</script>
+</body>
+</html>
