@@ -2,7 +2,7 @@
 /**
  * Exporta "El rastro del zorro" a MP4 1080x1920 · 30 fps · H.264.
  *
- *   node export.mjs                       → rastro-del-zorro.mp4
+ *   node export.mjs                       → findekae-prepara-2027.mp4
  *   node export.mjs --out reel.mp4
  *   node export.mjs --frames 60,120,300   → solo PNGs sueltos en ./frames (revisión rápida)
  *
@@ -18,7 +18,7 @@ import { createRequire } from "node:module";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, arr) => (v.startsWith("--") ? a.concat([[v.slice(2), arr[i + 1]?.startsWith("--") ? true : arr[i + 1] ?? true]]) : a), []));
-const OUT = path.resolve(args.out || path.join(ROOT, "rastro-del-zorro.mp4"));
+const OUT = path.resolve(args.out || path.join(ROOT, "findekae-prepara-2027.mp4"));
 
 /* servidor estático: el canvas no puede leerse con toDataURL si se abre por file:// */
 const MIME = { ".html": "text/html", ".png": "image/png", ".woff2": "font/woff2", ".js": "text/javascript", ".css": "text/css" };
@@ -57,7 +57,7 @@ if (args.frames) {
   }
 } else {
   const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "png", "-i", "-",
-    "-c:v", "libx264", "-preset", "slow", "-crf", "15", "-tune", "grain", "-pix_fmt", "yuv420p", "-r", String(FPS),
+    "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-tune", "grain", "-pix_fmt", "yuv420p", "-r", String(FPS),
     "-movflags", "+faststart", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", OUT], { stdio: ["pipe", "inherit", "inherit"] });
   const t0 = Date.now();
   for (let i = 0; i < FRAMES; i++) {

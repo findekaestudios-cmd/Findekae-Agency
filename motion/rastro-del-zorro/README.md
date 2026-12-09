@@ -1,9 +1,11 @@
-# Findekae Studios — "El rastro del zorro"
+# Findekae Studios — "Prepara tus redes para el 2027"
 
-Reel de motion graphics · 9:16 · 1080×1920 · 15 s · 30 fps
+Reel navideño de motion graphics · 9:16 · 1080×1920 · 20 s · 30 fps
+
+**Guion:** YA ES NAVIDAD → Y PRONTO LLEGA 2026→2027 (barra de carga) → ¿TUS REDES ESTÁN LISTAS? → Iván: PREPARA TUS REDES PARA EL 2027 → SOMOS UNA AGENCIA CREATIVA → servicios → Iván sonriendo: ¡FELIZ 2027! → logo + AUDAZMENTE CREATIVOS + @findekaestudios
 
 Una línea de luz naranja recorre toda la pieza y se convierte en cada servicio:
-**corte de pantalla → visor de cámara → curva bezier → línea de tiempo → teléfono → barrido → Iván → logo**.
+**corte de pantalla → barra de carga → aro de Iván → visor de cámara → curva bezier → línea de tiempo → teléfono → barrido → Iván → logo**.
 
 ## Archivos
 
@@ -11,8 +13,8 @@ Una línea de luz naranja recorre toda la pieza y se convierte en cada servicio:
 |---|---|
 | `index.html` | La animación + el reproductor (loop, reiniciar, barra de tiempo por escena, frame a frame, safe zones) |
 | `export.mjs` | Exporta el MP4 a 1080×1920 (navegador headless + ffmpeg) |
-| `rastro-del-zorro.mp4` | Render final (H.264, yuv420p, faststart) |
-| `assets/` | `ivan.png`, `ivan-happy.png` (parpadeo), `logo-white.png` (cierre), `logo.png`, fuentes Anton y Space Grotesk locales |
+| `findekae-prepara-2027.mp4` | Render final (H.264, yuv420p, faststart) |
+| `assets/` | `ivan.png` (intro), `ivan-happy.png` (cierre sonriendo), `logo-white.png` (cierre), `logo.png`, fuentes Anton y Space Grotesk locales |
 
 ## Ver la animación
 
@@ -35,7 +37,7 @@ Si prefieres Puppeteer (`npm i puppeteer`), el script lo usa automáticamente cu
 Opciones: `--out reel.mp4` cambia el nombre de salida, y `--frames 60,210,420` guarda solo esos PNG en `./frames` para revisarlos.
 
 Cómo funciona: cada fotograma es una función pura del tiempo (`FDK.render(t)`). El script levanta un servidor local
-(porque `file://` bloquea leer el canvas), renderiza los 450 frames uno por uno y los pasa por un pipe a ffmpeg. No graba la pantalla
+(porque `file://` bloquea leer el canvas), renderiza los 600 frames uno por uno y los pasa por un pipe a ffmpeg. No graba la pantalla
 en tiempo real, así que el video sale perfecto aunque la máquina sea lenta.
 
 ## Dónde ajustar

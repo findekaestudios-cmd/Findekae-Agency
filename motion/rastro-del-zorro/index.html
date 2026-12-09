@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Findekae Studios — El rastro del zorro (9:16 · 15s)</title>
+<title>Findekae Studios — Prepara tus redes para el 2027 (9:16 · 20s)</title>
 <style>
   @font-face { font-family: "Anton"; src: url("assets/fonts/Anton-latin.woff2") format("woff2"); font-weight: 400; font-display: block; }
   @font-face { font-family: "Space Grotesk"; src: url("assets/fonts/SpaceGrotesk-latin.woff2") format("woff2"); font-weight: 300 700; font-display: block; }
@@ -54,7 +54,7 @@
   <div class="bar">
     <div class="scrub" id="scrub">
       <div class="track"><div class="fill" id="fill"></div></div>
-      <input type="range" id="range" min="0" max="449" step="1" value="0">
+      <input type="range" id="range" min="0" max="599" step="1" value="0">
     </div>
     <div class="row">
       <button id="restart" title="Reiniciar (R)">↺ Reiniciar</button>
@@ -63,7 +63,7 @@
       <button id="next" title="Frame siguiente (→)">1f ▶</button>
       <button id="loop" class="on" title="Loop (L)">Loop</button>
       <button id="safeBtn" title="Safe zones de Instagram (S)">Safe zones</button>
-      <span class="time" id="time">00:00.00 / 00:15.00 · F000</span>
+      <span class="time" id="time">00:00.00 / 00:20.00 · F000</span>
     </div>
     <div class="hint">Espacio: play/pausa · ← →: frame · R: reiniciar · S: safe zones · Clic en una escena para saltar a ella</div>
   </div>
@@ -73,12 +73,12 @@
 "use strict";
 /* ==================================================================
    FINDEKAE STUDIOS — "EL RASTRO DEL ZORRO"
-   1080x1920 · 30 fps · 15 s
+   1080x1920 · 30 fps · 20 s
    Todo el frame es una función pura de t → render(t). Así el preview
    y la exportación a MP4 producen exactamente los mismos fotogramas.
    ================================================================== */
 
-const W = 1080, H = 1920, FPS = 30, DUR = 15, FRAMES = DUR * FPS;
+const W = 1080, H = 1920, FPS = 30, DUR = 20, FRAMES = DUR * FPS;
 const CX = W / 2, CY = H / 2;
 const BG = "#0A0A0F", V1 = "#1E0B47", V2 = "#5B2BD9", LILA = "#8B5CF6", OR = "#FF6B1A", WHITE = "#FFFFFF";
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
@@ -292,7 +292,7 @@ function glowStroke(c, buildPath, w = 6, k = 1, dash = null) {
 
 /* ---------- capas de ambiente ---------- */
 function leaks(c, t) {
-  const bump = [0.33, 2.0, 4.5, 7.0, 9.5, 12.15, 13.5].reduce((a, tk) => a + Math.exp(-Math.pow((t - tk) / 0.3, 2)), 0);
+  const bump = [0.33, 2.2, 3.82, 4.9, 7.0, 8.65, toNew(4.5), toNew(7.0), toNew(9.5), T_OUT + 0.05, T_LOGO].reduce((a, tk) => a + Math.exp(-Math.pow((t - tk) / 0.3, 2)), 0);
   const base = t < 0.3 ? 0 : 1;
   c.save(); c.globalCompositeOperation = "screen";
   const blobs = [
@@ -319,16 +319,34 @@ function hud(c, t) {
 }
 
 /* =================== ESCENAS =================== */
+/* El intro (0–8.6 s) es nuevo. Los servicios (8.6–16.4 s) reutilizan las escenas
+   del corte anterior en "tiempo de servicios": to = toOld(t), un poco acelerado. */
+const T_SVC = 8.6, T_OUT = 16.4, T_LOGO = 18.0, K_SVC = (12.1 - 1.8) / (T_OUT - T_SVC);
+const toOld = t => 1.8 + (t - T_SVC) * K_SVC;
+const toNew = o => T_SVC + (o - 1.8) / K_SVC;
 
-/* 0.0–2.0  La línea corta la pantalla */
-function scene1(c, t) {
-  const head = P(t, 0.16, 0.5, E.expoInOut);          // la cabeza cruza a toda velocidad
-  const hx = lerp(-120, W + 260, head);
-  if (t < 1.85) {
+/* nieve sutil (puntos y bokeh), determinista */
+const SNOW = (() => { const r = rng(77); return Array.from({ length: 95 }, () => ({ x: r() * W, y: r() * H, s: 1.4 + r() * 3.2, v: 35 + r() * 85, a: 0.25 + r() * 0.5, f: 0.4 + r() * 1.4, ph: r() * 6.28, b: r() < 0.13 })); })();
+function snow(c, t) {
+  const k = P(t, 0.45, 1.2) * (1 - 0.6 * P(t, T_SVC - 0.2, T_SVC + 0.3) + 0.6 * P(t, T_OUT, T_OUT + 0.4));
+  if (k <= 0) return;
+  c.save(); c.fillStyle = WHITE;
+  for (const p of SNOW) {
+    const y = ((p.y + t * p.v) % (H + 60)) - 30, x = p.x + Math.sin(t * p.f + p.ph) * 26;
+    c.globalAlpha = k * (p.b ? p.a * 0.16 : p.a);
+    c.beginPath(); c.arc(x, y, p.b ? p.s * 5 : p.s, 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+}
+
+/* A · 0.0–2.2  "YA ES / NAVIDAD": la línea corta la pantalla */
+function sceneA(c, t) {
+  if (t > 2.3) return;
+  const head = P(t, 0.16, 0.5, E.expoInOut), hx = lerp(-120, W + 260, head);
+  if (t < 2.05) {
     const thick = lerp(12, 5, P(t, 0.35, 0.9, E.expoOut));
     const k = 1 + 1.6 * Math.exp(-Math.pow((t - 0.38) / 0.12, 2));
     if (t > 0.16) glowStroke(c, () => { c.beginPath(); c.moveTo(-60, LINE_Y); c.lineTo(Math.min(hx, W + 60), LINE_Y); }, thick, k);
-    // estela con motion blur
     if (head > 0 && head < 1) {
       const len = 520 * (1 - Math.abs(head - 0.5) * 1.4);
       const g = c.createLinearGradient(hx - len, 0, hx, 0);
@@ -339,9 +357,74 @@ function scene1(c, t) {
       c.restore();
     }
   }
-  // "¿TU MARCA" nace de la línea hacia arriba, "SE VE?" hacia abajo
-  text(c, t, [["¿TU MARCA", WHITE]], CX, LINE_Y - 34, 200, { tIn: 0.52, tOut: 1.66, stagger: 0.03, dur: 0.5, clipBot: LINE_Y - 12, dirIn: 1, dirOut: 1, outStagger: 0.01, outDur: 0.24 });
-  text(c, t, [["SE ", LILA], ["VE?", OR]], CX, LINE_Y + 210, 200, { tIn: 0.62, tOut: 1.66, stagger: 0.03, dur: 0.5, clipTop: LINE_Y + 12, dirIn: -1, dirOut: -1, outStagger: 0.01, outDur: 0.24 });
+  text(c, t, [["YA ES", WHITE]], CX, LINE_Y - 34, 210, { tIn: 0.52, tOut: 1.86, stagger: 0.04, clipBot: LINE_Y - 12, dirIn: 1, dirOut: 1, outDur: 0.22 });
+  text(c, t, [["NAVIDAD", OR]], CX, LINE_Y + 220, 210, { tIn: 0.64, tOut: 1.86, stagger: 0.035, clipTop: LINE_Y + 12, dirIn: -1, dirOut: -1, outDur: 0.22 });
+}
+
+/* B · 2.2–4.8  2026 → 2027 con barra de carga */
+const BAR = { x0: 240, x1: 840, y: 1165 };
+const SH_DOT = resample([[BAR.x0, BAR.y], [BAR.x0 + 0.5, BAR.y]]);
+const SH_BAR = resample([[BAR.x0, BAR.y], [BAR.x1, BAR.y]]);
+const RING = { x: CX, y: 1010, r: 390 };
+const SH_RING = resample(Array.from({ length: 181 }, (_, i) => { const a = Math.PI + i / 180 * Math.PI * 2; return [RING.x + Math.cos(a) * RING.r, RING.y + Math.sin(a) * RING.r]; }));
+const barFill = t => t < 3.2 ? 0.82 * P(t, 2.42, 3.2, E.expoOut) : t < 3.55 ? lerp(0.82, 0.9, P(t, 3.2, 3.55)) : lerp(0.9, 1, P(t, 3.55, 3.75, E.expoIn));
+function sceneB(c, t) {
+  if (t < 2.25 || t > 4.8) return;
+  text(c, t, [["Y PRONTO LLEGA", LILA]], CX, 700, 96, { tIn: 2.3, tOut: 4.4, stagger: 0.02 });
+  // año: "202" fijo + dígito que rueda de 6 a 7
+  const size = 330, y = 1075, font = FA(size), m = metrics(c, font, "2026", 0), x0 = CX - m.w / 2;
+  text(c, t, [["202", WHITE]], x0, y, size, { align: "left", tIn: 2.34, tOut: 4.42, stagger: 0.045 });
+  const top = y - m.asc - 6, bot = y + m.desc + 6, D = bot - top;
+  const pin = P(t, 2.47, 2.97, E.expoOut), pout = P(t, 4.46, 4.72, E.expoIn), roll = P(t, 3.55, 3.85, E.expoInOut);
+  if (pin > 0 && pout < 1) {
+    const base = (1 - pin) * D - pout * D;
+    c.save(); c.beginPath(); c.rect(0, top, W, D); c.clip(); c.font = font; c.textBaseline = "alphabetic";
+    if (roll < 1) { c.fillStyle = WHITE; c.fillText("6", x0 + m.xs[3], y + base - roll * D); }
+    if (roll > 0) { c.fillStyle = OR; c.shadowColor = OR; c.shadowBlur = 40 * roll; c.fillText("7", x0 + m.xs[3], y + base + (1 - roll) * D); }
+    c.restore();
+  }
+  // track de la barra + porcentaje
+  const ta = P(t, 2.4, 2.55) * (1 - P(t, 4.5, 4.62));
+  if (ta > 0) { c.strokeStyle = rgba(LILA, 0.3 * ta); c.lineWidth = 4; c.lineCap = "round"; c.beginPath(); c.moveTo(BAR.x0, BAR.y); c.lineTo(BAR.x1, BAR.y); c.stroke(); }
+  const pct = Math.round(barFill(t) * 100);
+  text(c, t, [[`CARGANDO 2027 · ${String(pct).padStart(3, " ")}%`, rgba(LILA, 0.95)]], CX, BAR.y + 62, 24, { g: true, w: 600, tracking: 5, tIn: 2.5, tOut: 4.4, stagger: 0.008, dur: 0.35 });
+  text(c, t, [["¿TUS REDES", WHITE]], CX, 1385, 118, { tIn: 3.78, tOut: 4.44, stagger: 0.022 });
+  text(c, t, [["ESTÁN ", WHITE], ["LISTAS?", OR]], CX, 1510, 118, { tIn: 3.88, tOut: 4.46, stagger: 0.022 });
+}
+
+/* C · 4.8–7.0  Iván: "PREPARA TUS REDES PARA EL 2027" */
+function sceneC(c, t) {
+  if (t < 4.85 || t > 7.05) return;
+  ivanFig(c, t, { t0: 4.96, img: IMG.ivan, alt: [5.98, 6.24, IMG.ivanHappy], fy: 1405, D: 1000, gy: 1010, exitT: 6.66 });
+  text(c, t, [["PREPARA", WHITE]], CX, 385, 170, { tIn: 5.06, tOut: 6.58, stagger: 0.03 });
+  text(c, t, [["TUS REDES", OR]], CX, 555, 170, { tIn: 5.16, tOut: 6.6, stagger: 0.03 });
+  text(c, t, [["PARA EL ", LILA], ["2027", OR]], CX, 1585, 112, { tIn: 5.38, tOut: 6.62, stagger: 0.026 });
+}
+
+/* D · 7.0–8.6  "SOMOS UNA AGENCIA CREATIVA" */
+function sceneD(c, t) {
+  if (t < 7.0 || t > 8.7) return;
+  text(c, t, [["SOMOS UNA", rgba(LILA, 0.95)]], CX, 690, 34, { g: true, w: 600, tracking: 12, tIn: 7.2, tOut: 8.3, stagger: 0.02, dur: 0.4 });
+  text(c, t, [["AGENCIA", WHITE]], CX, LINE_Y - 34, 200, { tIn: 7.26, tOut: 8.34, stagger: 0.03, clipBot: LINE_Y - 12, dirIn: 1, dirOut: 1, outDur: 0.22 });
+  text(c, t, [["CREATIVA", OR]], CX, LINE_Y + 212, 200, { tIn: 7.36, tOut: 8.34, stagger: 0.03, clipTop: LINE_Y + 12, dirIn: -1, dirOut: -1, outDur: 0.22 });
+}
+
+/* la línea durante el intro */
+function introLine(c, t) {
+  const w = 5;
+  if (t < 2.05) return;
+  if (t < 2.42) { const p = P(t, 2.05, 2.42, E.expoInOut); glowStroke(c, () => pathPoly(c, morph(SH_H, SH_DOT, p)), w, 1 + 0.6 * Math.sin(Math.PI * p)); }
+  else if (t < 4.62) {
+    const f = barFill(t), k = 1 + 1.2 * Math.exp(-Math.pow((t - 3.8) / 0.1, 2));
+    if (f > 0.005) glowStroke(c, () => { c.beginPath(); c.moveTo(BAR.x0, BAR.y); c.lineTo(lerp(BAR.x0, BAR.x1, f), BAR.y); }, w + 1, k);
+  }
+  else if (t < 4.95) { const p = P(t, 4.62, 4.95, E.expoInOut); glowStroke(c, () => pathPoly(c, morph(SH_BAR, SH_RING, p)), w, 1 + 0.6 * Math.sin(Math.PI * p)); }
+  else if (t < 6.72) {
+    const r = RING.r * (1 + 0.012 * Math.sin((t - 4.95) * 7)) * lerp(1.08, 1, P(t, 4.95, 5.3, E.expoOut));
+    glowStroke(c, () => { c.beginPath(); c.arc(RING.x, RING.y, r, 0, Math.PI * 2); }, w);
+  }
+  else if (t < 7.05) { const p = P(t, 6.72, 7.05, E.expoInOut); glowStroke(c, () => pathPoly(c, morph(SH_RING, SH_H, p)), w, 1 + 0.6 * Math.sin(Math.PI * p)); }
+  else glowStroke(c, () => pathPoly(c, SH_H), w);
 }
 
 /* 2.0–4.5  Visor de cámara */
@@ -510,31 +593,32 @@ function scene5(c, t) {
   text(c, t, [["QUE ", LILA], ["VENDE", OR]], CX, 545, 150, { tIn: 9.82, tOut: 11.78, stagger: 0.026 });
 }
 
-/* 12.0–13.5  Iván */
-function ivan(c, t) {
-  if (t < 12.08 || t >= 13.5) return;
-  const pop = P(t, 12.12, 12.58, E.back(2.8));
-  // brillo naranja detrás
-  const flare = 1 + 0.9 * Math.exp(-Math.pow((t - 12.3) / 0.14, 2)) + 0.8 * P(t, 13.2, 13.5, E.expoIn);
+/* Iván: escala con overshoot desde los pies, salto, aterrizaje y brillo naranja detrás */
+function ivanFig(c, t, o) {
+  if (t < o.t0 - 0.02) return;
+  const lt = t - o.t0;
+  const ex = o.exitT != null ? P(t, o.exitT, o.exitT + 0.2, E.expoIn) : 0;
+  if (ex >= 1) return;
+  const pop = P(lt, 0, 0.46, E.back(2.8)) * (1 - ex);
+  const zoom = o.zoomT != null ? 1 + 1.6 * P(t, o.zoomT, o.zoomT + 0.28, E.expoIn) : 1;
+  const flare = 1 + 0.9 * Math.exp(-Math.pow((lt - 0.18) / 0.14, 2)) + (o.zoomT != null ? 0.8 * P(t, o.zoomT - 0.05, o.zoomT + 0.28, E.expoIn) : 0);
   const gr = 560 * lerp(0.4, 1, pop) * (1 + 0.03 * Math.sin(t * 9));
   c.save(); c.globalCompositeOperation = "screen";
-  let g = c.createRadialGradient(CX, 930, 0, CX, 930, gr * 1.7);
+  let g = c.createRadialGradient(CX, o.gy, 0, CX, o.gy, gr * 1.7);
   g.addColorStop(0, rgba(V2, 0.45 * pop)); g.addColorStop(1, rgba(V2, 0)); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  g = c.createRadialGradient(CX, 930, 0, CX, 930, gr);
+  g = c.createRadialGradient(CX, o.gy, 0, CX, o.gy, gr);
   g.addColorStop(0, rgba(OR, Math.min(0.85, 0.55 * pop * flare))); g.addColorStop(0.55, rgba(OR, 0.14 * pop * flare)); g.addColorStop(1, rgba(OR, 0));
   c.fillStyle = g; c.fillRect(0, 0, W, H);
   c.restore();
-  // Iván: escala con overshoot desde los pies, salto y aterrizaje
-  const D = 1150, footX = 456 / 1000, footY = 903 / 1000;
-  const fx = CX, fy = 1430;
-  const hop = t < 12.58 ? 0 : -Math.sin(Math.PI * P(t, 12.58, 12.82)) * 46;
-  const land = Math.exp(-Math.pow((t - 12.84) / 0.06, 2));
-  const sx = pop * (1 + 0.05 * land), sy = pop * (1 - 0.06 * land + 0.04 * Math.sin(Math.PI * P(t, 12.58, 12.82)));
-  const rot = (-7 * (1 - P(t, 12.12, 12.6, E.expoOut)) + 2.5 * Math.sin(Math.PI * P(t, 12.58, 12.82))) * Math.PI / 180;
-  const zoom = 1 + 1.6 * P(t, 13.22, 13.5, E.expoIn);
-  const img = (t > 12.98 && t < 13.2) ? IMG.ivanHappy : IMG.ivan;
+  const D = o.D, footX = 456 / 1000, footY = 903 / 1000;
+  const hopP = P(lt, 0.46, 0.7);
+  const hop = lt < 0.46 ? 0 : -Math.sin(Math.PI * hopP) * 46;
+  const land = Math.exp(-Math.pow((lt - 0.72) / 0.06, 2));
+  const sx = pop * (1 + 0.05 * land), sy = pop * (1 - 0.06 * land + 0.04 * Math.sin(Math.PI * hopP));
+  const rot = (-7 * (1 - P(lt, 0, 0.48, E.expoOut)) + 2.5 * Math.sin(Math.PI * hopP)) * Math.PI / 180;
+  const img = o.alt && t > o.alt[0] && t < o.alt[1] ? o.alt[2] : o.img;
   c.save();
-  c.translate(fx, fy + hop); c.rotate(rot); c.scale(sx * zoom, sy * zoom);
+  c.translate(CX, o.fy + hop); c.rotate(rot); c.scale(sx * zoom, sy * zoom);
   c.translate(-footX * D, -footY * D);
   c.shadowColor = rgba(OR, 0.85); c.shadowBlur = 70;
   c.drawImage(img, 0, 0, D, D);
@@ -542,26 +626,31 @@ function ivan(c, t) {
   c.restore();
 }
 
-/* barrido: la línea sale del teléfono y limpia el cuadro hacia arriba */
-const SWEEP = [12.1, 12.5];
-const sweepPos = t => lerp(1600, -320, P(t, SWEEP[0], SWEEP[1], E.expoIn));
+/* 16.4–18.0  Iván sonriendo: "¡FELIZ 2027!" */
+function outroIvan(c, t) {
+  if (t < T_OUT || t >= T_LOGO) return;
+  ivanFig(c, t, { t0: T_OUT + 0.02, img: IMG.ivanHappy, fy: 1480, D: 1150, gy: 1000, zoomT: T_LOGO - 0.28 });
+  text(c, t, [["FELICES FIESTAS", rgba(LILA, 0.95)]], CX, 255, 30, { g: true, w: 600, tracking: 12, tIn: T_OUT + 0.3, stagger: 0.015, dur: 0.4 });
+  text(c, t, [["¡FELIZ ", WHITE], ["2027!", OR]], CX, 450, 176, { tIn: T_OUT + 0.22, stagger: 0.03 });
+}
 
-/* 13.5–15.0  Logo */
+/* barrido: la línea sale del teléfono y limpia el cuadro hacia arriba (tiempo de servicios) */
+const SWEEP = [12.1, 12.5];
+const sweepPos = to => lerp(1600, -320, P(to, SWEEP[0], SWEEP[1], E.expoIn));
+
+/* 18.0–20.0  Logo */
 function endcard(c, t) {
-  if (t < 13.5) return;
-  const p = P(t, 13.5, 14.1, E.expoOut);
-  // glow violeta suave
+  if (t < T_LOGO) return;
+  const L = t - T_LOGO, p = P(L, 0, 0.6, E.expoOut);
   c.save(); c.globalCompositeOperation = "screen";
-  const g = c.createRadialGradient(CX, 880, 0, CX, 880, 700);
+  const g = c.createRadialGradient(CX, 860, 0, CX, 860, 700);
   g.addColorStop(0, rgba(V2, 0.42 * p)); g.addColorStop(0.5, rgba(V1, 0.35 * p)); g.addColorStop(1, rgba(V1, 0));
   c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
-  // logo
   const lw = 880, lh = lw * IMG.logo.height / IMG.logo.width, s = lerp(1.14, 1, p);
   tmp.width = Math.ceil(lw) + 4; tmp.height = Math.ceil(lh) + 4;
   tctx.clearRect(0, 0, tmp.width, tmp.height);
   tctx.drawImage(IMG.logo, 2, 2, lw, lh);
-  // brillo que recorre el logo
-  const sh = P(t, 14.15, 14.75, E.sineInOut);
+  const sh = P(L, 0.65, 1.25, E.sineInOut);
   if (sh > 0 && sh < 1) {
     tctx.globalCompositeOperation = "source-atop";
     const bx = lerp(-300, lw + 300, sh), lg = tctx.createLinearGradient(bx - 160, 0, bx + 160, lh * 0.4);
@@ -569,17 +658,16 @@ function endcard(c, t) {
     tctx.fillStyle = lg; tctx.fillRect(0, 0, tmp.width, tmp.height);
     tctx.globalCompositeOperation = "source-over";
   }
-  c.save(); c.translate(CX, 880); c.scale(s, s); c.globalAlpha = p;
+  c.save(); c.translate(CX, 860); c.scale(s, s); c.globalAlpha = p;
   c.shadowColor = rgba(LILA, 0.75); c.shadowBlur = 60;
   c.drawImage(tmp, -tmp.width / 2, -tmp.height / 2);
   c.shadowBlur = 0; c.drawImage(tmp, -tmp.width / 2, -tmp.height / 2);
   c.restore();
-  // claim
-  text(c, t, [["AUDAZMENTE ", WHITE], ["CREATIVOS", OR]], CX, 1225, 96, { tIn: 13.72, stagger: 0.022, dur: 0.45 });
-  // el rastro termina como subrayado
-  const u = P(t, 13.98, 14.4, E.expoOut);
-  if (u > 0) glowStroke(c, () => { c.beginPath(); c.moveTo(CX - 150 * u, 1292); c.lineTo(CX + 150 * u, 1292); }, 4, 0.9);
-  text(c, t, [["@findekaestudios", rgba(WHITE, 0.85)]], CX, 1430, 40, { g: true, w: 500, tracking: 3, tIn: 14.1, stagger: 0.016, dur: 0.4 });
+  text(c, t, [["AUDAZMENTE ", WHITE], ["CREATIVOS", OR]], CX, 1205, 96, { tIn: T_LOGO + 0.22, stagger: 0.022, dur: 0.45 });
+  const u = P(L, 0.48, 0.9, E.expoOut);
+  if (u > 0) glowStroke(c, () => { c.beginPath(); c.moveTo(CX - 150 * u, 1272); c.lineTo(CX + 150 * u, 1272); }, 4, 0.9);
+  text(c, t, [["PREPARA TU MARCA PARA EL 2027", rgba(LILA, 0.95)]], CX, 1372, 28, { g: true, w: 600, tracking: 5, tIn: T_LOGO + 0.6, stagger: 0.01, dur: 0.4 });
+  text(c, t, [["@findekaestudios", rgba(WHITE, 0.88)]], CX, 1452, 42, { g: true, w: 500, tracking: 3, tIn: T_LOGO + 0.72, stagger: 0.016, dur: 0.4 });
 }
 
 /* ---------- forma actual de la línea ---------- */
@@ -635,13 +723,31 @@ function drawSweepLine(c, t) {
   glowStroke(c, () => { c.beginPath(); c.moveTo(-100, sweepY(-100, y)); c.lineTo(W + 100, sweepY(W + 100, y)); }, 7, 1.6);
 }
 
+/* ---------- cámara global ---------- */
+function introCam(t) {
+  let x = 0, y = 0, s = 1, r = 0;
+  if (t < 2.2) s += 0.22 * P(t, 2.06, 2.2, E.expoIn); else s += 0.22 * (1 - P(t, 2.2, 2.6, E.expoOut));
+  if (t < 4.9) { r += -0.10 * P(t, 4.76, 4.9, E.expoIn); s += 0.12 * P(t, 4.76, 4.9, E.expoIn); }
+  else { r += 0.07 * (1 - P(t, 4.9, 5.3, E.expoOut)); s += 0.12 * (1 - P(t, 4.9, 5.3, E.expoOut)); }
+  if (t < 7.0) x -= 560 * P(t, 6.86, 7.0, E.expoIn); else x += 560 * (1 - P(t, 7.0, 7.32, E.expoOut));
+  if (t > 5.66 && t < 6.0) y += Math.sin(t * 90) * 7 * (1 - P(t, 5.66, 6.0));
+  return { x, y, s, r };
+}
+function outroCam(t) {
+  let x = 0, y = 0, s = 1;
+  if (t > T_OUT + 0.72 && t < T_OUT + 1.05) y += Math.sin(t * 90) * 7 * (1 - P(t, T_OUT + 0.72, T_OUT + 1.05));
+  if (t >= T_LOGO) s += 0.09 * (1 - P(t, T_LOGO, T_LOGO + 1.1, E.expoOut));
+  return { x, y, s, r: 0 };
+}
+const camAt = t => t < T_SVC ? introCam(t) : t < T_OUT ? cam(toOld(t)) : outroCam(t);
+
 /* ---------- capas finales ---------- */
 function flashes(c, t) {
-  const list = [[0.36, 0.42, 0.32, OR], [12.14, 0.22, 0.25, OR], [13.5, 1.0, 0.42, "#FFFFFF"]];
+  const list = [[0.36, 0.42, 0.32, OR], [3.82, 0.2, 0.3, OR], [4.97, 0.18, 0.28, OR], [T_OUT + 0.04, 0.22, 0.25, OR], [T_LOGO, 1.0, 0.42, "#FFFFFF"]];
   for (const [tk, a, d, col] of list) {
     let k = 0;
     if (t >= tk) k = a * (1 - P(t, tk, tk + d, E.expoOut));
-    else if (tk === 13.5) k = a * P(t, 13.38, 13.5, E.expoIn);
+    else if (tk === T_LOGO) k = a * P(t, T_LOGO - 0.12, T_LOGO, E.expoIn);
     if (k > 0.001) { c.fillStyle = rgba(col, k); c.fillRect(0, 0, W, H); }
   }
 }
@@ -663,47 +769,51 @@ function grain(c, t) {
 function world(c, t) {
   c.fillStyle = BG; c.fillRect(0, 0, W, H);
   leaks(c, t);
-  const k = cam(t);
+  snow(c, t);
+  const k = camAt(t);
   c.save();
   c.translate(CX + k.x, CY + k.y); c.rotate(k.r); c.scale(k.s, k.s); c.translate(-CX, -CY);
-
-  const inSweep = t >= SWEEP[0] && t <= SWEEP[1] + 0.02;
-  if (t < SWEEP[0] || inSweep) {
-    if (inSweep) { // lo viejo queda arriba de la línea
-      const y = sweepPos(t);
+  if (t < T_SVC) {
+    sceneA(c, t); sceneB(c, t); sceneC(c, t); sceneD(c, t); introLine(c, t);
+    c.restore();
+    return;
+  }
+  const to = toOld(Math.min(t, T_OUT + 0.4));
+  const inSweep = to >= SWEEP[0] && to <= SWEEP[1] + 0.02;
+  if (to < SWEEP[0] || inSweep) {
+    if (inSweep) {
+      const y = sweepPos(to);
       c.save(); c.beginPath(); c.moveTo(-200, -400); c.lineTo(W + 200, -400); c.lineTo(W + 200, sweepY(W + 200, y)); c.lineTo(-200, sweepY(-200, y)); c.closePath(); c.clip();
     }
-    scene1(c, t); scene2(c, t); scene3(c, t); scene4(c, t); scene5(c, t);
-    drawLine(c, t);
+    scene2(c, to); scene3(c, to); scene4(c, to); scene5(c, to);
+    if (to < 1.85) glowStroke(c, () => pathPoly(c, SH_H), 5); else drawLine(c, to);
     if (inSweep) c.restore();
   }
-  if (t >= SWEEP[0]) { // Iván aparece debajo de la línea
-    const y = sweepPos(t);
+  if (to >= SWEEP[0]) {
     c.save();
-    if (inSweep) { c.beginPath(); c.moveTo(-200, H + 400); c.lineTo(W + 200, H + 400); c.lineTo(W + 200, sweepY(W + 200, y)); c.lineTo(-200, sweepY(-200, y)); c.closePath(); c.clip(); }
-    ivan(c, t);
+    if (inSweep) { const y = sweepPos(to); c.beginPath(); c.moveTo(-200, H + 400); c.lineTo(W + 200, H + 400); c.lineTo(W + 200, sweepY(W + 200, y)); c.lineTo(-200, sweepY(-200, y)); c.closePath(); c.clip(); }
+    outroIvan(c, t);
     c.restore();
   }
-  drawSweepLine(c, t);
+  drawSweepLine(c, to);
   endcard(c, t);
   c.restore();
-  hud(c, t);
+  if (t < T_OUT) hud(c, to);
 }
 
 /* ---------- render: escena + motion blur de cámara + post ---------- */
 function render(t) {
   t = Math.max(0, Math.min(DUR - 1e-6, t));
   world(ctx, t);
-  // motion blur de cámara: muestras del obturador (180°) aplicadas sobre la imagen
-  const k0 = cam(t), shutter = 0.5 / FPS, S = 12;
-  const k1 = cam(Math.max(0, t - shutter));
+  const k0 = camAt(t), shutter = 0.5 / FPS, S = 12;
+  const k1 = camAt(Math.max(0, t - shutter));
   const mag = Math.hypot(k1.x - k0.x, k1.y - k0.y) + Math.abs(k1.s - k0.s) * 900 + Math.abs(k1.r - k0.r) * 900;
   octx.setTransform(1, 0, 0, 1, 0, 0);
   if (mag < 3) octx.drawImage(scn, 0, 0);
   else {
     octx.fillStyle = BG; octx.fillRect(0, 0, W, H);
     for (let i = 0; i < S; i++) {
-      const ki = cam(Math.max(0, t - shutter * i / (S - 1)));
+      const ki = camAt(Math.max(0, t - shutter * i / (S - 1)));
       octx.save(); octx.globalAlpha = 1 / (i + 1);
       octx.translate(CX + (ki.x - k0.x), CY + (ki.y - k0.y)); octx.rotate(ki.r - k0.r); octx.scale(ki.s / k0.s, ki.s / k0.s); octx.translate(-CX, -CY);
       octx.drawImage(scn, 0, 0); octx.restore();
@@ -713,6 +823,7 @@ function render(t) {
   vignette(octx);
   grain(octx, t);
 }
+
 
 /* ---------- safe zones (solo preview) ---------- */
 function drawSafe() {
@@ -725,7 +836,7 @@ function drawSafe() {
 }
 
 /* ---------- player ---------- */
-const SCENES = [[0, "Hook"], [2, "Audiovisual"], [4.5, "Branding"], [7, "Animación 2D"], [9.5, "Contenido"], [12, "Iván"], [13.5, "Logo"]];
+const SCENES = [[0, "Navidad"], [2.2, "2027"], [4.8, "Prepara"], [7, "Agencia"], [T_SVC, "Video"], [toNew(4.5), "Branding"], [toNew(7), "2D"], [toNew(9.5), "Redes"], [T_OUT, "Feliz 2027"], [T_LOGO, "Logo"]];
 const isExport = new URLSearchParams(location.search).has("export");
 if (isExport) document.body.classList.add("export");
 
@@ -751,7 +862,7 @@ if (!isExport) {
     const t1 = i < SCENES.length - 1 ? SCENES[i + 1][0] : DUR;
     const el = document.createElement("div"); el.className = "seg"; el.textContent = name;
     el.style.left = (t0 / DUR * 100) + "%"; el.style.width = ((t1 - t0) / DUR * 100) + "%";
-    el.onclick = () => seek(t0 + 0.6); el.dataset.t0 = t0; el.dataset.t1 = t1;
+    el.onclick = () => seek(t0 + 0.5); el.dataset.t0 = t0; el.dataset.t1 = t1;
     scrub.appendChild(el);
   });
   const segs = [...scrub.querySelectorAll(".seg")];
