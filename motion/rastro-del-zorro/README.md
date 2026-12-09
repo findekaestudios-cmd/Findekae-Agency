@@ -13,7 +13,10 @@ Una línea de luz naranja recorre toda la pieza y se convierte en cada servicio:
 |---|---|
 | `index.html` | La animación + el reproductor (loop, reiniciar, barra de tiempo por escena, frame a frame, safe zones) |
 | `export.mjs` | Exporta el MP4 a 1080×1920 (navegador headless + ffmpeg) |
-| `findekae-prepara-2027.mp4` | Render final (H.264, yuv420p, faststart) |
+| `findekae-prepara-2027.mp4` | Render mudo (master de imagen, 20 s) |
+| `findekae-prepara-2027-audio.mp4` | **Final para publicar**: imagen + voz + música + SFX (20,8 s, AAC 192k, −14 LUFS objetivo) |
+| `audio/` | Voz de Iván (`vo*.wav`, Higgsfield seed_audio), música (`music.mp3`, ElevenLabs) y efectos (`sfx_*.mp3`) |
+| `mix-audio.sh` | Mezcla el audio sobre el MP4 mudo |
 | `assets/ivan-anim/` | Animación de Iván generada con Higgsfield (Seedance 2.5, image-to-video sobre croma verde), recortada con chroma key a WebP con alfa: `intro/` (salta y saluda) y `outro/` (ríe y guiña) |
 | `assets/` | `ivan.png` (intro), `ivan-happy.png` (cierre sonriendo), `logo-white.png` (cierre), `logo.png`, fuentes Anton y Space Grotesk locales |
 
@@ -40,6 +43,14 @@ Opciones: `--out reel.mp4` cambia el nombre de salida, y `--frames 60,210,420` g
 Cómo funciona: cada fotograma es una función pura del tiempo (`FDK.render(t)`). El script levanta un servidor local
 (porque `file://` bloquea leer el canvas), renderiza los 600 frames uno por uno y los pasa por un pipe a ffmpeg. No graba la pantalla
 en tiempo real, así que el video sale perfecto aunque la máquina sea lenta.
+
+## Audio
+
+```bash
+./mix-audio.sh
+```
+
+Toma `findekae-prepara-2027.mp4` y genera `findekae-prepara-2027-audio.mp4`. Las listas `VO` y `SFX` del script definen recorte, velocidad y posición de cada clip. La música baja sola cuando habla Iván (sidechain), y el cartel final se sostiene 0,8 s para cerrar la última frase.
 
 ## Dónde ajustar
 
