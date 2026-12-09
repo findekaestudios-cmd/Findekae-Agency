@@ -3,13 +3,13 @@ VULPES · Creado por Findekae Studios
 
 INSTALAR EN WINDOWS
 1. Clic derecho sobre el ZIP > "Extraer todo..."
-2. Abre la carpeta extraída y haz doble clic en "Instalar VULPES".
+2. Abre la carpeta "Windows" y haz doble clic en "Instalar VULPES".
    Si Windows muestra "Windows protegió su PC": pulsa "Más información" > "Ejecutar de todas formas".
 3. Abre Photoshop > menú Plugins > VULPES.
 
 INSTALAR EN MAC
 1. Abre el ZIP.
-2. Clic derecho sobre "Instalar VULPES (Mac)" > Abrir > Abrir.
+2. Abre la carpeta "Mac": clic derecho sobre "Instalar VULPES (Mac)" > Abrir > Abrir.
    (La primera vez macOS pide confirmarlo con clic derecho.)
 3. Abre Photoshop > menú Plugins > VULPES.
 
