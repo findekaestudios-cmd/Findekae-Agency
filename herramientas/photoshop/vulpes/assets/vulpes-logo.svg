@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- VULPES · V con cola de zorro · © 2026 Findekae Studios. Todos los derechos reservados. -->
+  <defs>
+    <path id="v" d="M40 56 L146 56 L258 314 C 282 226, 322 128, 392 86 C 424 66, 462 54, 496 50 C 474 70, 462 98, 460 134 C 458 296, 372 420, 232 462 Z"/>
+    <clipPath id="c"><use href="#v"/></clipPath>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF7F2E"/><stop offset="1" stop-color="#E2560F"/>
+    </linearGradient>
+  </defs>
+  <use href="#v" fill="url(#g)"/>
+  <g clip-path="url(#c)">
+    <!-- sombra que separa la cola del brazo izquierdo -->
+    <path d="M258 314 C 282 226, 322 128, 392 86 L 396 100 C 336 146, 298 236, 266 346 Z" fill="#C9480C" opacity="0.55"/>
+    <!-- punta blanca con mechón -->
+    <path d="M350 104 C 382 128, 408 132, 424 118 C 430 142, 448 158, 474 160 L 520 160 L 520 0 L 350 0 Z" fill="#FFF3EA"/>
+  </g>
+</svg>

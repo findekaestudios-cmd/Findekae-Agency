@@ -19,7 +19,7 @@ b { font-weight: 700; }
 
 .top { display: flex; align-items: center; justify-content: space-between; }
 .brand { display: flex; align-items: center; }
-.mark { width: 26px; height: 26px; margin-right: 8px; }
+.mark { width: 34px; height: 34px; margin-right: 9px; }
 .word { font-size: 15px; font-weight: 800; letter-spacing: 4px; }
 .by { font-size: 9px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
 .icon-btn { width: 26px; height: 26px; border-radius: 13px; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; }

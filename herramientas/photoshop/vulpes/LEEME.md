@@ -4,7 +4,7 @@
 © 2026 Findekae Studios. Todos los derechos reservados. Software propietario: ver `plugin/LICENSE.txt`.
 
 ## Instalar
-**Opción A, instalador:** haz doble clic en `dist/VULPES-1.0.2.ccx`. Creative Cloud lo instala y avisa de que no viene del Marketplace: acepta.
+**Opción A, instalador:** haz doble clic en `dist/VULPES-1.0.3.ccx`. Creative Cloud lo instala y avisa de que no viene del Marketplace: acepta.
 **Opción B, si el doble clic falla:** abre *UXP Developer Tool* (desde Creative Cloud), pulsa **Add Plugin**, elige `plugin/manifest.json` y luego **Load**.
 
 Después, en Photoshop: **Plugins › VULPES**. Arrastra el panel a la barra lateral y queda fijo.
