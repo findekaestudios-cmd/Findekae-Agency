@@ -2,7 +2,7 @@
 
 Reel navideño de motion graphics · 9:16 · 1080×1920 · 20 s · 30 fps
 
-**Guion:** YA ES NAVIDAD → Y PRONTO LLEGA 2026→2027 (barra de carga) → ¿TUS REDES ESTÁN LISTAS? → Iván: PREPARA TUS REDES PARA EL 2027 → SOMOS UNA AGENCIA CREATIVA → servicios → Iván sonriendo: ¡FELIZ 2027! → logo + AUDAZMENTE CREATIVOS + @findekaestudios
+**Guion:** HOOK "TU COMPETENCIA YA ESTÁ LISTA PARA EL 2027" → "¿Y TÚ?" → Y EL AÑO NUEVO YA LLEGA 2026→2027 (barra de carga) → ¿TUS REDES ESTÁN LISTAS? → Iván: PREPARA TUS REDES PARA EL 2027 → SOMOS UNA AGENCIA CREATIVA → servicios → Iván sonriendo: ¡FELIZ 2027! → logo + AUDAZMENTE CREATIVOS + @findekaestudios
 
 Una línea de luz naranja recorre toda la pieza y se convierte en cada servicio:
 **corte de pantalla → barra de carga → aro de Iván → visor de cámara → curva bezier → línea de tiempo → teléfono → barrido → Iván → logo**.
@@ -14,6 +14,7 @@ Una línea de luz naranja recorre toda la pieza y se convierte en cada servicio:
 | `index.html` | La animación + el reproductor (loop, reiniciar, barra de tiempo por escena, frame a frame, safe zones) |
 | `export.mjs` | Exporta el MP4 a 1080×1920 (navegador headless + ffmpeg) |
 | `findekae-prepara-2027.mp4` | Render final (H.264, yuv420p, faststart) |
+| `assets/ivan-anim/` | Animación de Iván generada con Higgsfield (Seedance 2.5, image-to-video sobre croma verde), recortada con chroma key a WebP con alfa: `intro/` (salta y saluda) y `outro/` (ríe y guiña) |
 | `assets/` | `ivan.png` (intro), `ivan-happy.png` (cierre sonriendo), `logo-white.png` (cierre), `logo.png`, fuentes Anton y Space Grotesk locales |
 
 ## Ver la animación

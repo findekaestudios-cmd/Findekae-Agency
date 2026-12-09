@@ -199,6 +199,8 @@ function cam(t) {
 
 /* ---------- assets ---------- */
 const IMG = {};
+const SEQ = { intro: { n: 57, x: 163, y: 285, f: [] }, outro: { n: 47, x: 167, y: 537, f: [] } };
+const loadSeq = k => Promise.all(Array.from({ length: SEQ[k].n }, (_, i) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { SEQ[k].f[i] = im; res(); }; im.onerror = rej; im.src = `assets/ivan-anim/${k}/${String(i).padStart(3, "0")}.webp`; })));
 const loadImg = (k, src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => { IMG[k] = i; res(); }; i.onerror = rej; i.src = src; });
 
 /* ---------- canvas ---------- */
@@ -292,7 +294,7 @@ function glowStroke(c, buildPath, w = 6, k = 1, dash = null) {
 
 /* ---------- capas de ambiente ---------- */
 function leaks(c, t) {
-  const bump = [0.33, 2.2, 3.82, 4.9, 7.0, 8.65, toNew(4.5), toNew(7.0), toNew(9.5), T_OUT + 0.05, T_LOGO].reduce((a, tk) => a + Math.exp(-Math.pow((t - tk) / 0.3, 2)), 0);
+  const bump = [1.38, 2.2, 3.82, 4.9, 7.0, 8.65, toNew(4.5), toNew(7.0), toNew(9.5), T_OUT + 0.05, T_LOGO].reduce((a, tk) => a + Math.exp(-Math.pow((t - tk) / 0.3, 2)), 0);
   const base = t < 0.3 ? 0 : 1;
   c.save(); c.globalCompositeOperation = "screen";
   const blobs = [
@@ -328,7 +330,7 @@ const toNew = o => T_SVC + (o - 1.8) / K_SVC;
 /* nieve sutil (puntos y bokeh), determinista */
 const SNOW = (() => { const r = rng(77); return Array.from({ length: 95 }, () => ({ x: r() * W, y: r() * H, s: 1.4 + r() * 3.2, v: 35 + r() * 85, a: 0.25 + r() * 0.5, f: 0.4 + r() * 1.4, ph: r() * 6.28, b: r() < 0.13 })); })();
 function snow(c, t) {
-  const k = P(t, 0.45, 1.2) * (1 - 0.6 * P(t, T_SVC - 0.2, T_SVC + 0.3) + 0.6 * P(t, T_OUT, T_OUT + 0.4));
+  const k = P(t, 1.55, 2.2) * (1 - 0.6 * P(t, T_SVC - 0.2, T_SVC + 0.3) + 0.6 * P(t, T_OUT, T_OUT + 0.4));
   if (k <= 0) return;
   c.save(); c.fillStyle = WHITE;
   for (const p of SNOW) {
@@ -339,14 +341,30 @@ function snow(c, t) {
   c.restore();
 }
 
-/* A · 0.0–2.2  "YA ES / NAVIDAD": la línea corta la pantalla */
+/* A · 0.0–2.2  HOOK: tipografía que golpea desde el frame 0 */
+function slam(c, t, t0, segs, y, size, o = {}) {
+  if (t < t0) return;
+  const p = P(t, t0, t0 + 0.16, E.expoOut);
+  const out = o.tOut != null ? P(t, o.tOut, o.tOut + 0.1, E.expoIn) : 0;
+  if (out >= 1) return;
+  const s = lerp(1.9, 1, p);
+  c.save(); c.translate(CX, y); c.scale(s, s); c.translate(-CX, -y);
+  c.globalAlpha = P(t, t0, t0 + 0.04);
+  text(c, t, segs, CX, y + out * size * -1.2, size, { alpha: 1 });
+  c.restore();
+}
+const SLAMS = [-0.08, 0.3, 0.62];
 function sceneA(c, t) {
   if (t > 2.3) return;
-  const head = P(t, 0.16, 0.5, E.expoInOut), hx = lerp(-120, W + 260, head);
-  if (t < 2.05) {
-    const thick = lerp(12, 5, P(t, 0.35, 0.9, E.expoOut));
-    const k = 1 + 1.6 * Math.exp(-Math.pow((t - 0.38) / 0.12, 2));
-    if (t > 0.16) glowStroke(c, () => { c.beginPath(); c.moveTo(-60, LINE_Y); c.lineTo(Math.min(hx, W + 60), LINE_Y); }, thick, k);
+  slam(c, t, SLAMS[0], [["TU ", WHITE], ["COMPETENCIA", OR]], 770, 158, { tOut: 1.18 });
+  slam(c, t, SLAMS[1], [["YA ESTÁ ", WHITE], ["LISTA", LILA]], 950, 158, { tOut: 1.2 });
+  slam(c, t, SLAMS[2], [["PARA EL ", WHITE], ["2027", OR]], 1130, 158, { tOut: 1.22 });
+  // la línea corta la pantalla y de ella nace "¿Y TÚ?"
+  const head = P(t, 1.22, 1.5, E.expoInOut), hx = lerp(-120, W + 260, head);
+  if (t > 1.22 && t < 2.05) {
+    const thick = lerp(12, 5, P(t, 1.4, 1.8, E.expoOut));
+    const k = 1 + 1.6 * Math.exp(-Math.pow((t - 1.38) / 0.1, 2));
+    glowStroke(c, () => { c.beginPath(); c.moveTo(-60, LINE_Y); c.lineTo(Math.min(hx, W + 60), LINE_Y); }, thick, k);
     if (head > 0 && head < 1) {
       const len = 520 * (1 - Math.abs(head - 0.5) * 1.4);
       const g = c.createLinearGradient(hx - len, 0, hx, 0);
@@ -357,8 +375,8 @@ function sceneA(c, t) {
       c.restore();
     }
   }
-  text(c, t, [["YA ES", WHITE]], CX, LINE_Y - 34, 210, { tIn: 0.52, tOut: 1.86, stagger: 0.04, clipBot: LINE_Y - 12, dirIn: 1, dirOut: 1, outDur: 0.22 });
-  text(c, t, [["NAVIDAD", OR]], CX, LINE_Y + 220, 210, { tIn: 0.64, tOut: 1.86, stagger: 0.035, clipTop: LINE_Y + 12, dirIn: -1, dirOut: -1, outDur: 0.22 });
+  text(c, t, [["¿Y ", WHITE], ["TÚ?", OR]], CX, LINE_Y - 30, 310, { tIn: 1.36, tOut: 1.92, stagger: 0.035, dur: 0.3, clipBot: LINE_Y - 12, dirIn: 1, dirOut: 1, outDur: 0.18 });
+  text(c, t, [["YA ES NAVIDAD.", rgba(WHITE, 0.75)]], CX, LINE_Y + 80, 30, { g: true, w: 600, tracking: 10, tIn: 1.46, tOut: 1.9, stagger: 0.012, dur: 0.3, clipTop: LINE_Y + 14, dirIn: -1, dirOut: -1, outDur: 0.18 });
 }
 
 /* B · 2.2–4.8  2026 → 2027 con barra de carga */
@@ -370,7 +388,7 @@ const SH_RING = resample(Array.from({ length: 181 }, (_, i) => { const a = Math.
 const barFill = t => t < 3.2 ? 0.82 * P(t, 2.42, 3.2, E.expoOut) : t < 3.55 ? lerp(0.82, 0.9, P(t, 3.2, 3.55)) : lerp(0.9, 1, P(t, 3.55, 3.75, E.expoIn));
 function sceneB(c, t) {
   if (t < 2.25 || t > 4.8) return;
-  text(c, t, [["Y PRONTO LLEGA", LILA]], CX, 700, 96, { tIn: 2.3, tOut: 4.4, stagger: 0.02 });
+  text(c, t, [["Y EL AÑO NUEVO YA LLEGA", LILA]], CX, 700, 78, { tIn: 2.3, tOut: 4.4, stagger: 0.02 });
   // año: "202" fijo + dígito que rueda de 6 a 7
   const size = 330, y = 1075, font = FA(size), m = metrics(c, font, "2026", 0), x0 = CX - m.w / 2;
   text(c, t, [["202", WHITE]], x0, y, size, { align: "left", tIn: 2.34, tOut: 4.42, stagger: 0.045 });
@@ -395,7 +413,7 @@ function sceneB(c, t) {
 /* C · 4.8–7.0  Iván: "PREPARA TUS REDES PARA EL 2027" */
 function sceneC(c, t) {
   if (t < 4.85 || t > 7.05) return;
-  ivanFig(c, t, { t0: 4.96, img: IMG.ivan, alt: [5.98, 6.24, IMG.ivanHappy], fy: 1405, D: 1000, gy: 1010, exitT: 6.66 });
+  ivanFig(c, t, { t0: 4.96, seq: "intro", fy: 1415, D: 940, gy: 1010, exitT: 6.66 });
   text(c, t, [["PREPARA", WHITE]], CX, 385, 170, { tIn: 5.06, tOut: 6.58, stagger: 0.03 });
   text(c, t, [["TUS REDES", OR]], CX, 555, 170, { tIn: 5.16, tOut: 6.6, stagger: 0.03 });
   text(c, t, [["PARA EL ", LILA], ["2027", OR]], CX, 1585, 112, { tIn: 5.38, tOut: 6.62, stagger: 0.026 });
@@ -611,25 +629,34 @@ function ivanFig(c, t, o) {
   c.fillStyle = g; c.fillRect(0, 0, W, H);
   c.restore();
   const D = o.D, footX = 456 / 1000, footY = 903 / 1000;
-  const hopP = P(lt, 0.46, 0.7);
+  const hopP = o.seq ? 0 : P(lt, 0.46, 0.7);
   const hop = lt < 0.46 ? 0 : -Math.sin(Math.PI * hopP) * 46;
-  const land = Math.exp(-Math.pow((lt - 0.72) / 0.06, 2));
+  const land = o.seq ? 0 : Math.exp(-Math.pow((lt - 0.72) / 0.06, 2));
   const sx = pop * (1 + 0.05 * land), sy = pop * (1 - 0.06 * land + 0.04 * Math.sin(Math.PI * hopP));
   const rot = (-7 * (1 - P(lt, 0, 0.48, E.expoOut)) + 2.5 * Math.sin(Math.PI * hopP)) * Math.PI / 180;
-  const img = o.alt && t > o.alt[0] && t < o.alt[1] ? o.alt[2] : o.img;
   c.save();
-  c.translate(CX, o.fy + hop); c.rotate(rot); c.scale(sx * zoom, sy * zoom);
-  c.translate(-footX * D, -footY * D);
-  c.shadowColor = rgba(OR, 0.85); c.shadowBlur = 70;
-  c.drawImage(img, 0, 0, D, D);
-  c.shadowBlur = 0; c.drawImage(img, 0, 0, D, D);
+  if (o.seq) {
+    // animación de Iván generada con Higgsfield (Seedance 2.5), recortada con chroma key
+    const q = SEQ[o.seq], fr = q.f[Math.max(0, Math.min(q.n - 1, Math.floor(lt * FPS)))], k = D / 1150;
+    c.translate(CX, o.fy); c.rotate(rot); c.scale(sx * zoom * k, sy * zoom * k);
+    c.shadowColor = rgba(OR, 0.85); c.shadowBlur = 60;
+    c.drawImage(fr, -540 + q.x, -1480 + q.y);
+    c.shadowBlur = 0; c.drawImage(fr, -540 + q.x, -1480 + q.y);
+  } else {
+    const img = o.alt && t > o.alt[0] && t < o.alt[1] ? o.alt[2] : o.img;
+    c.translate(CX, o.fy + hop); c.rotate(rot); c.scale(sx * zoom, sy * zoom);
+    c.translate(-footX * D, -footY * D);
+    c.shadowColor = rgba(OR, 0.85); c.shadowBlur = 70;
+    c.drawImage(img, 0, 0, D, D);
+    c.shadowBlur = 0; c.drawImage(img, 0, 0, D, D);
+  }
   c.restore();
 }
 
 /* 16.4–18.0  Iván sonriendo: "¡FELIZ 2027!" */
 function outroIvan(c, t) {
   if (t < T_OUT || t >= T_LOGO) return;
-  ivanFig(c, t, { t0: T_OUT + 0.02, img: IMG.ivanHappy, fy: 1480, D: 1150, gy: 1000, zoomT: T_LOGO - 0.28 });
+  ivanFig(c, t, { t0: T_OUT + 0.02, seq: "outro", fy: 1480, D: 1150, gy: 1000, zoomT: T_LOGO - 0.28 });
   text(c, t, [["FELICES FIESTAS", rgba(LILA, 0.95)]], CX, 255, 30, { g: true, w: 600, tracking: 12, tIn: T_OUT + 0.3, stagger: 0.015, dur: 0.4 });
   text(c, t, [["¡FELIZ ", WHITE], ["2027!", OR]], CX, 450, 176, { tIn: T_OUT + 0.22, stagger: 0.03 });
 }
@@ -726,6 +753,8 @@ function drawSweepLine(c, t) {
 /* ---------- cámara global ---------- */
 function introCam(t) {
   let x = 0, y = 0, s = 1, r = 0;
+  for (const tk of [...SLAMS, 1.38]) if (t >= tk && t < tk + 0.3) { const d = t - tk, a = Math.exp(-d / 0.07); y += Math.sin(d * 95) * 16 * a; x += Math.cos(d * 77) * 9 * a; }
+  s += 0.04 * Math.exp(-Math.max(0, t) / 0.25);
   if (t < 2.2) s += 0.22 * P(t, 2.06, 2.2, E.expoIn); else s += 0.22 * (1 - P(t, 2.2, 2.6, E.expoOut));
   if (t < 4.9) { r += -0.10 * P(t, 4.76, 4.9, E.expoIn); s += 0.12 * P(t, 4.76, 4.9, E.expoIn); }
   else { r += 0.07 * (1 - P(t, 4.9, 5.3, E.expoOut)); s += 0.12 * (1 - P(t, 4.9, 5.3, E.expoOut)); }
@@ -743,7 +772,7 @@ const camAt = t => t < T_SVC ? introCam(t) : t < T_OUT ? cam(toOld(t)) : outroCa
 
 /* ---------- capas finales ---------- */
 function flashes(c, t) {
-  const list = [[0.36, 0.42, 0.32, OR], [3.82, 0.2, 0.3, OR], [4.97, 0.18, 0.28, OR], [T_OUT + 0.04, 0.22, 0.25, OR], [T_LOGO, 1.0, 0.42, "#FFFFFF"]];
+  const list = [[-0.05, 0.16, 0.12, "#FFFFFF"], [0.33, 0.14, 0.12, "#FFFFFF"], [0.65, 0.14, 0.12, "#FFFFFF"], [1.38, 0.4, 0.3, OR], [3.82, 0.2, 0.3, OR], [4.97, 0.18, 0.28, OR], [T_OUT + 0.04, 0.22, 0.25, OR], [T_LOGO, 1.0, 0.42, "#FFFFFF"]];
   for (const [tk, a, d, col] of list) {
     let k = 0;
     if (t >= tk) k = a * (1 - P(t, tk, tk + d, E.expoOut));
@@ -836,13 +865,13 @@ function drawSafe() {
 }
 
 /* ---------- player ---------- */
-const SCENES = [[0, "Navidad"], [2.2, "2027"], [4.8, "Prepara"], [7, "Agencia"], [T_SVC, "Video"], [toNew(4.5), "Branding"], [toNew(7), "2D"], [toNew(9.5), "Redes"], [T_OUT, "Feliz 2027"], [T_LOGO, "Logo"]];
+const SCENES = [[0, "Hook"], [2.2, "2027"], [4.8, "Prepara"], [7, "Agencia"], [T_SVC, "Video"], [toNew(4.5), "Branding"], [toNew(7), "2D"], [toNew(9.5), "Redes"], [T_OUT, "Feliz 2027"], [T_LOGO, "Logo"]];
 const isExport = new URLSearchParams(location.search).has("export");
 if (isExport) document.body.classList.add("export");
 
 const ready = (async () => {
   await Promise.all([
-    loadImg("ivan", "assets/ivan.png"), loadImg("ivanHappy", "assets/ivan-happy.png"), loadImg("logo", "assets/logo-white.png"),
+    loadImg("ivan", "assets/ivan.png"), loadImg("ivanHappy", "assets/ivan-happy.png"), loadImg("logo", "assets/logo-white.png"), loadSeq("intro"), loadSeq("outro"),
     document.fonts.load("100px Anton", "¿TUMARCASEVE?ÓÍ"), document.fonts.load('500 40px "Space Grotesk"', "@findekae ·"),
     document.fonts.load('700 40px "Space Grotesk"', "REC"),
   ]);
