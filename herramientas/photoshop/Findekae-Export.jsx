@@ -1,15 +1,17 @@
 //@target photoshop
 //@script "Findekae Export"
 /*
- * FINDEKAE EXPORT  ·  v1.0
+ * FINDEKAE EXPORT  ·  v1.1
  * Findekae Studios — Audaz y creativo.
  *
- * Dos herramientas en un solo panel:
+ * Tres herramientas en un solo panel:
  *   1. Exportar limpio  -> guarda la imagen sin metadatos (IA, C2PA / Content
  *      Credentials, XMP, EXIF, IPTC, miniaturas, comentarios).
  *   2. Carrusel         -> detecta los sectores (Slices) del documento y
  *      exporta cada uno numerado (_01, _02...). Si no hay sectores, puede
  *      dividir el lienzo en N partes iguales.
+ *   3. Detectar IA      -> busca firmas de IA en metadatos y decodifica la marca
+ *      de agua invisible de Stable Diffusion / SDXL en los píxeles.
  *
  * Instalación: copiar este archivo a  Photoshop/Presets/Scripts/  y reiniciar.
  * Uso: Archivo > Secuencias de comandos > Findekae-Export
@@ -193,6 +195,221 @@ function fkExportOne(doc, rect, file, o) {
 }
 
 // ---------------------------------------------------------------------------
+// DETECTOR DE IA
+//  A) Firmas en metadatos (C2PA, XMP de IA, nombres de generadores).
+//  B) Marca de agua invisible en píxeles de Stable Diffusion / SDXL
+//     (método DWT-DCT de la librería invisible-watermark, que Stability AI y
+//     diffusers usan por defecto). Se decodifica aquí mismo, sin internet.
+// ---------------------------------------------------------------------------
+
+var FK_SIGNS = [
+    ["c2pa", "Content Credentials (C2PA)"],
+    ["contentauth", "Content Credentials (C2PA)"],
+    ["compositeWithTrainedAlgorithmicMedia", "XMP: editada con IA (p. ej. Relleno generativo)"],
+    ["trainedAlgorithmicMedia", "XMP: imagen generada por IA"],
+    ["Firefly", "Adobe Firefly"],
+    ["Midjourney", "Midjourney"],
+    ["DALL-E", "OpenAI DALL·E"], ["DALL\xB7E", "OpenAI DALL·E"],
+    ["OpenAI", "OpenAI"], ["ChatGPT", "ChatGPT"],
+    ["Gemini", "Google Gemini"], ["Imagen", "Google Imagen"], ["SynthID", "Google SynthID"],
+    ["Stable Diffusion", "Stable Diffusion"], ["stability.ai", "Stability AI"],
+    ["ComfyUI", "ComfyUI"], ["tEXtworkflow", "ComfyUI (workflow incrustado)"],
+    ["tEXtparameters", "Automatic1111 / Forge (prompt incrustado)"],
+    ["Leonardo", "Leonardo.ai"], ["Ideogram", "Ideogram"], ["black-forest-labs", "FLUX"],
+    ["Runway", "Runway"], ["Krea", "Krea"], ["Grok", "xAI Grok"], ["Meta AI", "Meta AI"]
+];
+
+function fkScanSigns(s) {
+    var found = [], seen = {};
+    for (var k = 0; k < FK_SIGNS.length; k++) {
+        if (s.indexOf(FK_SIGNS[k][0]) !== -1 && !seen[FK_SIGNS[k][1]]) {
+            seen[FK_SIGNS[k][1]] = 1;
+            found.push(FK_SIGNS[k][1]);
+        }
+    }
+    return found;
+}
+
+function fkBytesToBits(str) {
+    var bits = "";
+    for (var i = 0; i < str.length; i++) {
+        var c = str.charCodeAt(i);
+        for (var b = 7; b >= 0; b--) bits += (c >> b) & 1;
+    }
+    return bits;
+}
+
+var FK_WATERMARKS = [
+    { name: "Stable Diffusion XL / SD 3 (Stability AI)", bits: "101100111110110010010000011110111011000110011110" },
+    { name: "Stable Diffusion 1.x", bits: fkBytesToBits("StableDiffusionV1") },
+    { name: "Stable Diffusion 2.x", bits: fkBytesToBits("SDV2") }
+];
+
+// raw: cadena binaria RGB intercalado, 8 bits. Devuelve la secuencia de bits
+// leída bloque a bloque en las dos ordenaciones de canal (RGB y BGR).
+function fkWmScores(raw, w, h, maxBlocks) {
+    var rows4 = Math.floor(h / 4) * 4, cols4 = Math.floor(w / 4) * 4;
+    var bc = Math.floor(cols4 / 2 / 4), br = Math.floor(rows4 / 2 / 4);
+    if (bc < 1 || br < 1) return null;
+    var useRows = Math.min(br, Math.ceil(maxBlocks / bc));
+    var sA = [], sB = [];
+    var llA = [], llB = [];
+    for (var bi = 0; bi < useRows; bi++) {
+        for (var bj = 0; bj < bc; bj++) {
+            // bloque 4x4 de la banda LL (Haar) = 8x8 píxeles
+            for (var y = 0; y < 4; y++) {
+                for (var x = 0; x < 4; x++) {
+                    var sumA = 0, sumB = 0;
+                    for (var dy = 0; dy < 2; dy++) {
+                        var py = bi * 8 + y * 2 + dy;
+                        for (var dx = 0; dx < 2; dx++) {
+                            var p = (py * w + bj * 8 + x * 2 + dx) * 3;
+                            var r = raw.charCodeAt(p), g = raw.charCodeAt(p + 1), b = raw.charCodeAt(p + 2);
+                            var Y = 0.299 * r + 0.587 * g + 0.114 * b;
+                            var uA = Math.round(0.492 * (b - Y) + 128);
+                            var Y2 = 0.299 * b + 0.587 * g + 0.114 * r;
+                            var uB = Math.round(0.492 * (r - Y2) + 128);
+                            sumA += uA < 0 ? 0 : (uA > 255 ? 255 : uA);
+                            sumB += uB < 0 ? 0 : (uB > 255 ? 255 : uB);
+                        }
+                    }
+                    llA[y * 4 + x] = sumA / 2;
+                    llB[y * 4 + x] = sumB / 2;
+                }
+            }
+            sA.push(fkWmBit(llA));
+            sB.push(fkWmBit(llB));
+        }
+    }
+    return [sA, sB];
+}
+
+function fkWmBit(blk) {
+    var pos = 1, best = Math.abs(blk[1]);
+    for (var k = 2; k < 16; k++) {
+        var v = Math.abs(blk[k]);
+        if (v > best) { best = v; pos = k; }
+    }
+    return (Math.abs(blk[pos]) % 36) > 18 ? 1 : 0;
+}
+
+function fkWmMatch(scores, bits) {
+    var L = bits.length, sum = [], cnt = [], k;
+    for (k = 0; k < L; k++) { sum[k] = 0; cnt[k] = 0; }
+    for (k = 0; k < scores.length; k++) { sum[k % L] += scores[k]; cnt[k % L]++; }
+    var hit = 0, on = 0, nOn = 0, off = 0, nOff = 0;
+    for (k = 0; k < L; k++) {
+        var avg = cnt[k] ? sum[k] / cnt[k] : 0;
+        var bit = avg * 255 > 127 ? "1" : "0";
+        if (bit === bits.charAt(k)) hit++;
+        if (bits.charAt(k) === "1") { on += avg; nOn++; } else { off += avg; nOff++; }
+    }
+    return { match: hit / L, margin: (nOn ? on / nOn : 0) - (nOff ? off / nOff : 0) };
+}
+
+function fkWmDetect(raw, w, h) {
+    var sc = fkWmScores(raw, w, h, 12000), found = [];
+    if (!sc) return found;
+    for (var i = 0; i < FK_WATERMARKS.length; i++) {
+        for (var o = 0; o < 2; o++) {
+            var m = fkWmMatch(sc[o], FK_WATERMARKS[i].bits);
+            if (m.match >= 0.9 && m.margin >= 0.2) {
+                found.push({ name: FK_WATERMARKS[i].name, confidence: Math.round(m.match * 100) });
+                break;
+            }
+        }
+    }
+    return found;
+}
+
+function fkReadBinary(file, maxBytes) {
+    file.encoding = "BINARY";
+    if (!file.open("r")) return "";
+    var s = file.read(maxBytes || file.length);
+    file.close();
+    return s;
+}
+
+function fkAnalyze(doc) {
+    var lines = [], signs = [];
+    // A) metadatos del documento abierto y del archivo original en disco
+    try { signs = fkScanSigns(doc.xmpMetadata.rawData); } catch (e0) { }
+    var src = null;
+    try { src = doc.fullName; } catch (e1) { }
+    if (src && src.exists) {
+        var fileSigns = fkScanSigns(fkReadBinary(src, Math.min(src.length, 64 * 1024 * 1024)));
+        for (var i = 0; i < fileSigns.length; i++) {
+            var dup = false;
+            for (var j = 0; j < signs.length; j++) if (signs[j] === fileSigns[i]) dup = true;
+            if (!dup) signs.push(fileSigns[i]);
+        }
+    }
+
+    // B) marca de agua en píxeles
+    var wm = [], wmError = "";
+    var oldUnits = app.preferences.rulerUnits;
+    app.preferences.rulerUnits = Units.PIXELS;
+    var tmp = new File(Folder.temp.fsName + "/fk_wm_scan.raw");
+    var w = 0, h = 0;
+    try {
+        var d = doc.duplicate("fk_scan", true);
+        try {
+            d.flatten();
+            if (d.bitsPerChannel !== BitsPerChannelType.EIGHT) d.bitsPerChannel = BitsPerChannelType.EIGHT;
+            if (d.mode !== DocumentMode.RGB) d.changeMode(ChangeMode.RGB);
+            w = Math.round(d.width.as("px")); h = Math.round(d.height.as("px"));
+            var ro = new RawSaveOptions();
+            ro.alphaChannels = false;
+            ro.spotColors = false;
+            d.saveAs(tmp, ro, true);
+        } finally {
+            d.close(SaveOptions.DONOTSAVECHANGES);
+            app.activeDocument = doc;
+        }
+        var rows = Math.min(h, 8 * Math.ceil(12000 / Math.max(1, Math.floor(w / 8))) + 8);
+        var raw = fkReadBinary(tmp, w * rows * 3);
+        tmp.remove();
+        if (w * h < 256 * 256) wmError = "imagen demasiado pequeña para leer la marca";
+        else wm = fkWmDetect(raw, w, rows);
+    } catch (e2) {
+        wmError = e2.message;
+    } finally {
+        app.preferences.rulerUnits = oldUnits;
+    }
+
+    lines.push("METADATOS");
+    if (signs.length) lines.push("  ● Encontrado: " + signs.join(" · "));
+    else lines.push("  ○ Sin firmas de IA en los metadatos.");
+    lines.push("");
+    lines.push("MARCA DE AGUA INVISIBLE (píxeles)");
+    if (wmError) lines.push("  ? No se pudo analizar: " + wmError);
+    else if (wm.length) {
+        for (var k = 0; k < wm.length; k++) lines.push("  ● " + wm[k].name + "  — coincidencia " + wm[k].confidence + "%");
+        lines.push("  Esta marca vive en los píxeles: exportar limpio NO la quita.");
+    } else lines.push("  ○ No se detecta marca de Stable Diffusion / SDXL.");
+    lines.push("");
+    lines.push("NO DETECTABLE DESDE PHOTOSHOP");
+    lines.push("  · Google SynthID (Gemini, Imagen, Nano Banana): verificar en el");
+    lines.push("    SynthID Detector de Google o preguntando en la app de Gemini.");
+    lines.push("  · Adobe TrustMark / credenciales duraderas: verificar con");
+    lines.push("    Adobe Content Authenticity (Inspect).");
+    lines.push("  · La marca de Stable Diffusion solo sobrevive en el PNG original:");
+    lines.push("    se pierde al recortar, redimensionar o comprimir en JPEG. Un");
+    lines.push("    resultado limpio no prueba que la imagen sea 100% humana.");
+
+    var verdict = (signs.length || wm.length) ? "Se detectó rastro de IA" : "Sin rastros detectables";
+    var r = new Window("dialog", "Findekae · Detector de IA");
+    r.alignChildren = ["fill", "top"];
+    r.margins = 18;
+    var t = r.add("statictext", undefined, verdict.toUpperCase());
+    try { t.graphics.font = ScriptUI.newFont("dialog", "BOLD", 15); } catch (e3) { }
+    var body = r.add("edittext", undefined, lines.join("\n"), { multiline: true, readonly: true, scrolling: true });
+    body.preferredSize = [460, 300];
+    r.add("button", undefined, "Volver", { name: "ok" });
+    r.show();
+}
+
+// ---------------------------------------------------------------------------
 // PREFERENCIAS (recuerda la última configuración)
 // ---------------------------------------------------------------------------
 
@@ -317,11 +534,18 @@ function fkMain() {
     cOpen.value = prefs.open;
 
     var gB = w.add("group");
-    gB.alignment = ["right", "top"];
+    gB.alignment = ["fill", "top"];
+    var bScan = gB.add("button", undefined, "Detectar IA…");
+    bScan.helpTip = "Busca metadatos de IA y marcas de agua invisibles en los píxeles";
+    bScan.onClick = function () { w.close(3); };
+    var gSp = gB.add("group");
+    gSp.alignment = ["fill", "center"];
     gB.add("button", undefined, "Cancelar", { name: "cancel" });
-    var bGo = gB.add("button", undefined, "Exportar", { name: "ok" });
+    gB.add("button", undefined, "Exportar", { name: "ok" });
 
-    if (w.show() !== 1) return;
+    var action = w.show();
+    if (action === 3) { fkAnalyze(doc); fkMain(); return; }
+    if (action !== 1) return;
 
     // -- Recoger opciones
     var o = {
