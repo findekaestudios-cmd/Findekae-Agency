@@ -253,9 +253,9 @@ async function cleanEntry(entry, outEntry) {
   const u8 = new Uint8Array(buf);
   const ext = entry.name.split(".").pop();
   const clean = Strip.strip(u8, ext, true);
-  if (!clean) return { ok: false, traces: Signs.scan(Signs.toLatin1(u8)) };
+  if (!clean) return { ok: false, traces: Signs.scanBytes(u8) };
   await (outEntry || entry).write(clean.buffer, { format: formats.binary });
-  return { ok: true, traces: Signs.scan(Signs.toLatin1(clean)), saved: u8.length - clean.length };
+  return { ok: true, traces: Signs.scanBytes(clean), saved: u8.length - clean.length };
 }
 
 // ---------------------------------------------------------------------------
@@ -375,13 +375,21 @@ async function detect() {
     const r = await action.batchPlay([{ _obj: "get", _target: [{ _property: "XMPMetadataAsUTF8" }, { _ref: "document", _id: doc.id }] }], {});
     signs = Signs.scan((r[0] && r[0].XMPMetadataAsUTF8) || "");
   } catch (e) { }
+  let fileNote = "";
   try {
     if (doc.path) {
       const entry = await lfs.getEntryWithUrl("file:" + doc.path);
       const meta = await entry.getMetadata();
-      if (!meta || meta.size < 300 * 1024 * 1024) {
+      const size = meta && meta.size ? meta.size : 0;
+      if (size && size > 600 * 1024 * 1024) {
+        fileNote = "El archivo pesa más de 600 MB: se analizaron solo sus metadatos principales.";
+      } else {
+        report.innerHTML = `<div class="r-card"><div class="r-title">Leyendo el archivo…</div></div>`;
         const u8 = new Uint8Array(await entry.read({ format: formats.binary }));
-        for (const s of Signs.scan(Signs.toLatin1(u8))) if (signs.indexOf(s) === -1) signs.push(s);
+        const found = await Signs.scanBytesAsync(u8, (p) => {
+          report.innerHTML = `<div class="r-card"><div class="r-title">Analizando… ${Math.round(p * 100)}%</div></div>`;
+        });
+        for (const s of found) if (signs.indexOf(s) === -1) signs.push(s);
       }
     }
   } catch (e) { }
@@ -405,6 +413,7 @@ async function detect() {
   if (wmError) html += `<div class="r-muted">Marca en píxeles: no se pudo analizar (${wmError}).</div>`;
   else if (wm.found.length) html += `<div class="r-line">Marca invisible en píxeles: ${wm.found.map((f) => `<span class="tag">${f.name} · ${f.confidence}%</span>`).join("")}</div>`;
   else html += `<div class="r-line">Marca invisible de Stable Diffusion: no detectada.</div>`;
+  if (fileNote) html += `<div class="r-muted">${fileNote}</div>`;
   if (signs.length && sources.length) {
     html += `<div class="r-muted">Los metadatos son del documento entero, no de una capa. Suelen venir de elementos colocados: ${sources.slice(0, 8).join(", ")}${sources.length > 8 ? "…" : ""}.</div>`;
   }
@@ -449,6 +458,13 @@ async function cleanLooseFiles() {
 // ---------------------------------------------------------------------------
 // Eventos
 // ---------------------------------------------------------------------------
+function isSliceEvent(desc) {
+  try {
+    const json = JSON.stringify(desc || {});
+    return json.indexOf("slice") !== -1 || json.indexOf("document") !== -1;
+  } catch (e) { return true; }
+}
+
 function clampInt(v, min, max) { v = parseInt(v, 10); return isNaN(v) ? min : Math.min(max, Math.max(min, v)); }
 
 function bind() {
@@ -475,7 +491,12 @@ function bind() {
 
   // Solo eventos que pueden cambiar documento, tamaño o sectores. La miniatura
   // se regenera únicamente al cambiar de documento (o con ↻).
-  action.addNotificationListener(["select", "open", "close", "make", "delete", "imageSize", "canvasSize", "crop"], () => {
+  // Solo se actualiza cuando algo puede cambiar el documento activo, su tamaño o sus sectores.
+  // Seleccionar capas o herramientas no dispara nada (antes trababa Photoshop).
+  action.addNotificationListener(["select", "open", "close", "make", "delete", "imageSize", "canvasSize", "crop"], (event, desc) => {
+    const target = desc && desc._target && desc._target[0];
+    if (event === "select" && !(target && target._ref === "document")) return;
+    if ((event === "make" || event === "delete") && !isSliceEvent(desc)) return;
     scheduleRefresh(false);
   });
 }
