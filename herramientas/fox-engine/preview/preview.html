@@ -1,0 +1,56 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#2b2b2b;font-family:"Segoe UI",system-ui,sans-serif;display:flex;justify-content:center;padding:30px}
+.win{width:420px;border-radius:8px;overflow:hidden;box-shadow:0 20px 60px #000a}
+.title{height:32px;background:#111014;color:#ddd;font-size:12px;display:flex;align-items:center;padding-left:12px;gap:8px}
+.title span.c{margin-left:auto;display:flex}.title span.c i{width:46px;text-align:center;font-style:normal;color:#aaa}
+</style></head><body><div class="win">
+<div class="title"><svg width="16" height="16" viewBox="0 0 1 1"><use href="#fox"/></svg>Fox Engine<span class="c"><i>—</i><i>✕</i></span></div>
+<svg width="420" height="640" viewBox="0 0 420 640" style="display:block;background:#111014">
+<defs>
+ <linearGradient id="fg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A2F"/><stop offset="1" stop-color="#FF5278"/></linearGradient>
+ <linearGradient id="acc" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FF7A2F"/><stop offset="1" stop-color="#E43BFF"/></linearGradient>
+ <linearGradient id="accH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF7A2F"/><stop offset="1" stop-color="#E43BFF"/></linearGradient>
+ <radialGradient id="halo"><stop offset="0" stop-color="rgba(255,90,60,.18)"/><stop offset="1" stop-color="rgba(17,16,20,0)"/></radialGradient>
+ <symbol id="fox" viewBox="0 0 1 1"><polygon fill="url(#fg)" points=".04,0 .34,.3 .66,.3 .96,0 .96,.48 .5,1 .04,.48"/>
+  <polygon fill="#FAF6F2" points=".04,.48 .40,.62 .5,1"/><polygon fill="#FAF6F2" points=".96,.48 .60,.62 .5,1"/>
+  <ellipse fill="#18141A" cx=".5" cy=".93" rx=".06" ry=".05"/><circle fill="#18141A" cx=".345" cy=".485" r=".045"/><circle fill="#18141A" cx=".655" cy=".485" r=".045"/></symbol>
+</defs>
+<circle cx="210" cy="245" r="190" fill="url(#halo)"/>
+<use href="#fox" x="22" y="22" width="26" height="26"/>
+<text x="58" y="41" fill="#F4F1F6" font-size="17" font-weight="700">FOX ENGINE</text>
+<text x="398" y="40" fill="#8E8796" font-size="12" text-anchor="end">by Findekae Studios</text>
+<g id="dial"></g>
+<text x="210" y="232" fill="#F4F1F6" font-size="76" font-weight="700" text-anchor="middle" font-family="Segoe UI Variable Display,Segoe UI">+6</text>
+<text x="210" y="272" fill="#8E8796" font-size="16" text-anchor="middle">dB</text>
+<text x="210" y="298" fill="#FF7A2F" font-size="14" text-anchor="middle">× 2.0 volumen</text>
+<rect x="150" y="338" width="120" height="36" rx="18" fill="#341E1E" stroke="#FF7A2F" stroke-width="1.5"/>
+<circle cx="173" cy="356" r="5" fill="#FF7A2F"/><text x="186" y="361" fill="#F4F1F6" font-size="13" font-weight="700">ACTIVO</text>
+<g id="presets"></g>
+<rect x="20" y="470" width="380" height="78" rx="16" fill="#1B181F"/>
+<circle cx="42.5" cy="497.5" r="4.5" fill="#50DC8C"/>
+<text x="56" y="503" fill="#F4F1F6" font-size="15" font-weight="700">Motor activo</text>
+<text x="38" y="530" fill="#8E8796" font-size="12.5">En Altavoces (Realtek(R) Audio)</text>
+<rect x="282" y="492" width="102" height="34" rx="17" fill="#2C2632"/>
+<text x="333" y="514" fill="#F4F1F6" font-size="13.5" font-weight="700" text-anchor="middle">Quitar</text>
+<text x="24" y="587" fill="#F4F1F6" font-size="14">Iniciar con Windows</text>
+<rect x="350" y="571" width="46" height="24" rx="12" fill="url(#accH)"/><circle cx="384" cy="583" r="9" fill="#F4F1F6"/>
+<text x="210" y="622" fill="#8E8796" font-size="11.5" text-anchor="middle">Ctrl + Alt + ↑ / ↓  sube o baja el boost   ·   Ctrl + Alt + F  on/off</text>
+</svg></div>
+<script>
+const NS="http://www.w3.org/2000/svg",GX=210,GY=245,R=128,T=16,A0=135,SW=270,MAX=24,db=6;
+const g=document.getElementById('dial');
+const pt=a=>[GX+Math.cos(a*Math.PI/180)*R,GY+Math.sin(a*Math.PI/180)*R];
+function arc(a1,sw,stroke){const[s1,s2]=pt(a1),[e1,e2]=pt(a1+sw);const p=document.createElementNS(NS,'path');
+ p.setAttribute('d',`M${s1} ${s2} A${R} ${R} 0 ${sw>180?1:0} 1 ${e1} ${e2}`);p.setAttribute('fill','none');
+ p.setAttribute('stroke',stroke);p.setAttribute('stroke-width',T);p.setAttribute('stroke-linecap','round');g.appendChild(p);}
+arc(A0,SW,'#2A2530');arc(A0,SW*db/MAX,'url(#acc)');
+for(let d=0;d<=MAX;d+=3){const a=(A0+SW*d/MAX)*Math.PI/180,r1=R-T-6,r2=R-T-(d%6?10:16);const l=document.createElementNS(NS,'line');
+ l.setAttribute('x1',GX+Math.cos(a)*r1);l.setAttribute('y1',GY+Math.sin(a)*r1);l.setAttribute('x2',GX+Math.cos(a)*r2);l.setAttribute('y2',GY+Math.sin(a)*r2);
+ l.setAttribute('stroke','#46404E');l.setAttribute('stroke-width',2);g.appendChild(l);}
+const[kx,ky]=pt(A0+SW*db/MAX);
+g.insertAdjacentHTML('beforeend',`<circle cx="${kx}" cy="${ky}" r="18" fill="rgba(255,122,47,.27)"/><circle cx="${kx}" cy="${ky}" r="11" fill="#F4F1F6"/>`);
+const P=[0,3,6,9,12],pg=document.getElementById('presets');
+P.forEach((v,i)=>{const x=210-(5*62+40)/2+i*72,sel=v===db;
+ pg.insertAdjacentHTML('beforeend',`<rect x="${x}" y="410" width="62" height="34" rx="17" fill="${sel?'url(#accH)':'#1B181F'}"/>
+ <text x="${x+31}" y="432" fill="${sel?'#140E12':'#F4F1F6'}" font-size="14" font-weight="700" text-anchor="middle">${v?'+'+v:'0'}</text>`)});
+</script></body></html>
