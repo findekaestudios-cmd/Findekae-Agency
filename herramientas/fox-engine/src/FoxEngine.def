@@ -1,0 +1,4 @@
+LIBRARY FoxEngine
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE
